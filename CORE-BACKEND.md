@@ -137,15 +137,13 @@ Packages that keep their old shape and are confirmed working: `MMapper.Terminal.
 
 ## The Log's `outdoors`
 
-`LogContext.outdoors` came from the map: true unless the current room was flagged
-no-sundeath (and true when unknown). Without a map it can never be known, so
-`ImportantLog::context()` now always sets it to **false**, and the `setOutdoors()` hook is
-gone. As a result, any rule whose `when` has `"outdoors": true` never matches. In the shipped
-`rules.json` that means the troll sunrise warnings ("Sunrise petrifies trolls outdoors", "More sun
-reaches orc or troll"), so those lines fall back to their plain rule. A rule with
-`"outdoors": false` now always matches its other conditions. The field stays in `LogContext` so
-that a later source (Room.Info's environment, say, or a frontend) could fill it.
-`tests/TestLogRules.cpp::sunriseTest` checks the new behaviour.
+Whether the player is outdoors came from the map's no-sundeath flag. The map now belongs to
+mume3d, so MMapper no longer has an `outdoors` situation at all: the field is gone from
+`LogContext` and `LogWhen`. A rule's `"outdoors"` condition is still accepted (so older user
+rule files load) but ignored. The four shipped rules that asked for it (troll sunrise warning,
+troll sunrise, clouds clearing, clouds gathering) no longer do, so those lines always reach the
+frontend at their important priority, and mume3d decides from its own map whether they matter
+where the player stands. `tests/TestLogRules.cpp::sunriseTest` checks this.
 
 ## Building and running
 
@@ -305,7 +303,6 @@ the frontend had subscribed, and those packages are not replayed. The telnet cli
   unchanged here (`MumeFallbackSocket::advanceSocketType`). So `--allow-insecure` only matters in
   a build without TLS support.
 - The frontend is still off by default, as in the GUI. Use `--frontend-port` or the setting.
-- The Log's `outdoors` is always false (see above).
 - Upstream's CI workflows and the website `docs/` still describe the GUI.
 - The `#ifdef Q_OS_WASM` paths in proxy/ and configuration/ are left as they were. A WASM build
   of this backend would make no sense, because the frontend server has to listen, and it was not tried.

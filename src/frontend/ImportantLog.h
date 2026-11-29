@@ -29,8 +29,8 @@
 /// whole window. The situation is taken from what MMapper already has: the race from
 /// Char.StatusVars, the hit points from Char.Vitals, the group from Group.*, who is in the room
 /// from Room.Chars.*, and a fight from the blows by or at the player in the last 8 seconds.
-/// Whether the player is outdoors came from the map's sundeath flag of the current room; with
-/// no map it is never known, so it is false and a rule that asks for `outdoors` never matches.
+/// Whether the player is outdoors is not known here (mume3d has the map): a rule's `outdoors`
+/// is accepted and ignored, so the sun and weather lines reach the frontend, which decides.
 ///
 /// Frontends edit the user's rules with MMapper.Log.SetRule and .DeleteRule (only the driving
 /// one) and ask why a line ranked as it did with MMapper.Log.Explain; MMapper keeps the last

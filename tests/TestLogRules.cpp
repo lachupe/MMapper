@@ -318,30 +318,26 @@ void TestLogRules::whenTest()
 
 void TestLogRules::sunriseTest()
 {
+    // Whether the room is outdoors is the frontend's to know: a rule that asks for it is
+    // ranked as if it did not, so the troll's sunrise reaches the frontend at its priority.
     LogRuleSet rules;
     QVERIFY(rules.loadDefaults(rulesDoc(R"([
         {"id":"d.sun","text":"The sun rises in the east.","priority":3},
         {"id":"d.sun.troll","text":"The sun rises in the east.",
          "when":{"race":["troll"],"outdoors":true},"priority":10,"route":"screen"}])")));
+    QVERIFY(rules.toRulesJson()["inactive"].toArray().isEmpty());
     LogContext troll;
     troll.race = QStringLiteral("troll");
-    troll.outdoors = true;
-    const LogResult outside = rules.classify(lineOf("The sun rises in the east."), troll);
-    QCOMPARE(outside.priority, 10);
-    QCOMPARE(outside.route, LogRouteEnum::SCREEN);
-    troll.outdoors = false;
-    QCOMPARE(rules.classify(lineOf("The sun rises in the east."), troll).priority, 3);
+    const LogResult sunrise = rules.classify(lineOf("The sun rises in the east."), troll);
+    QCOMPARE(sunrise.priority, 10);
+    QCOMPARE(sunrise.route, LogRouteEnum::SCREEN);
     LogContext elf;
     elf.race = QStringLiteral("elf");
-    elf.outdoors = true;
     QCOMPARE(rules.classify(lineOf("The sun rises in the east."), elf).priority, 3);
     // A race not known yet is no troll.
-    LogContext unknown;
-    unknown.outdoors = true;
-    QCOMPARE(rules.classify(lineOf("The sun rises in the east."), unknown).priority, 3);
+    QCOMPARE(rules.classify(lineOf("The sun rises in the east."), LogContext{}).priority, 3);
 
-    // Through the Log: the race from Char.StatusVars, but outdoors came from the map's flag,
-    // and with no map it is never known, so a rule that asks for it does not match.
+    // Through the Log: the race from Char.StatusVars.
     std::vector<GmcpMessage> sent;
     ImportantLog log{[&sent](const GmcpMessage &msg) { sent.push_back(msg); }};
     log.loadDefaults(rulesDoc(R"([
@@ -355,7 +351,8 @@ void TestLogRules::sunriseTest()
     log.receiveFacts(facts);
     log.receivePrompt();
     QCOMPARE(sent.size(), size_t{1});
-    QCOMPARE(payloadOf(sent.back())["priority"].toInt(), 2);
+    QCOMPARE(payloadOf(sent.back())["priority"].toInt(), 10);
+    QCOMPARE(payloadOf(sent.back())["route"].toString(), QStringLiteral("screen"));
 }
 
 void TestLogRules::hpDropTest()

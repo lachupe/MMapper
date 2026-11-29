@@ -233,9 +233,8 @@ NODISCARD PrecedenceKey precedenceOf(const LogRule &rule)
 int LogWhen::count() const
 {
     return static_cast<int>(inFight.has_value()) + static_cast<int>(grouped.has_value())
-           + static_cast<int>(outdoors.has_value()) + static_cast<int>(!race.isEmpty())
-           + static_cast<int>(hpBelow.has_value()) + static_cast<int>(hpDrop.has_value())
-           + static_cast<int>(!who.isEmpty());
+           + static_cast<int>(!race.isEmpty()) + static_cast<int>(hpBelow.has_value())
+           + static_cast<int>(hpDrop.has_value()) + static_cast<int>(!who.isEmpty());
 }
 
 bool LogWhen::matches(const LogContext &context, const QString &about) const
@@ -244,9 +243,6 @@ bool LogWhen::matches(const LogContext &context, const QString &about) const
         return false;
     }
     if (grouped.has_value() && *grouped != context.grouped) {
-        return false;
-    }
-    if (outdoors.has_value() && *outdoors != context.outdoors) {
         return false;
     }
     if (!race.isEmpty() && (context.race.isEmpty() || !race.contains(context.race))) {
@@ -490,16 +486,15 @@ std::optional<LogRule> LogRuleSet::parseRule(const QJsonObject &obj,
             const QString key = it.key();
             const QJsonValue value = it.value();
             bool ok = true;
-            if (key == QStringLiteral("inFight") || key == QStringLiteral("grouped")
-                || key == QStringLiteral("outdoors")) {
+            if (key == QStringLiteral("outdoors")) {
+                // Whether the room is outdoors is the frontend's to know (mume3d has the map):
+                // a rule that asks for it is ranked as if it did not, and the frontend decides.
+                ok = value.isBool();
+            } else if (key == QStringLiteral("inFight") || key == QStringLiteral("grouped")) {
                 ok = value.isBool();
                 if (ok) {
-                    std::optional<bool> &slot = key == QStringLiteral("inFight")
-                                                    ? rule.when.inFight
-                                                    : (key == QStringLiteral("grouped")
-                                                           ? rule.when.grouped
-                                                           : rule.when.outdoors);
-                    slot = value.toBool();
+                    (key == QStringLiteral("inFight") ? rule.when.inFight : rule.when.grouped)
+                        = value.toBool();
                 }
             } else if (key == QStringLiteral("race")) {
                 const auto races = stringList(value);

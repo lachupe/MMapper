@@ -19495,8 +19495,7 @@
    "when": {
     "race": [
      "troll"
-    ],
-    "outdoors": true
+    ]
    }
   },
   {
@@ -19524,13 +19523,12 @@
     "quiet"
    ],
    "priority": 4,
-   "note": "Sunrise petrifies trolls outdoors",
+   "note": "Sunrise petrifies trolls",
    "source": "situation-rules.json",
    "when": {
     "race": [
      "troll"
-    ],
-    "outdoors": true
+    ]
    }
   },
   {
@@ -19696,10 +19694,7 @@
    ],
    "priority": 3,
    "note": "More sun reaches orc or troll",
-   "source": "situation-rules.json",
-   "when": {
-    "outdoors": true
-   }
+   "source": "situation-rules.json"
   },
   {
    "id": "d.s.weather_clouds",
@@ -19713,10 +19708,7 @@
    ],
    "priority": 2,
    "note": "Sun cover for dark races",
-   "source": "situation-rules.json",
-   "when": {
-    "outdoors": true
-   }
+   "source": "situation-rules.json"
   },
   {
    "id": "d.s.weather_misc",
