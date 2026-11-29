@@ -236,6 +236,9 @@ The scripts are outside the repository, in
 
 ## Keeping in sync with `mume3d` and upstream
 
+Which files are upstream code taken as-is, upstream code we changed, and ours alone: `UPSTREAM-LAYERS.md` (regenerate
+with `python3 tools/upstream_layers.py`).
+
 The cuts are deletions where they could be, and new files otherwise. Kept files were cut
 locally, never moved, renamed or reformatted.
 
