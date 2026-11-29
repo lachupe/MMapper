@@ -476,17 +476,21 @@ void CommandRunner::requestQuiet(const QJsonObject &payload, const Context &cont
         // The player's own reply is at a pager: the command would answer it.
         return refuse("pager open");
     }
+    // Never waits: a fight may start meanwhile, and the line would go out between its rounds.
+    // The frontend asks again when it is quiet.
+    if (!idle()) {
+        return refuse("not idle");
+    }
 
     Operation op;
     op.kind = KindEnum::QUIET;
     op.state.id = refused.id;
     op.state.action = text;
     op.commands << text;
-    op.waiting = true;
-    op.deadline = now() + QUIET_WAIT_MS;
+    op.deadline = now() + QUIET_TIMEOUT_MS;
     op.serial = ++m_serial;
     m_op.emplace(std::move(op));
-    sendQuietWhenIdle();
+    submit(m_op->commands.front(), SentEnum::STEP);
 }
 
 bool CommandRunner::idle() const
@@ -501,16 +505,6 @@ bool CommandRunner::idle() const
     }
     // Every line sent has had its prompt, and the last thing MUME sent was one.
     return m_atPrompt && m_owed == 0 && at - m_lastSentAt >= QUIET_SETTLE_MS;
-}
-
-void CommandRunner::sendQuietWhenIdle()
-{
-    if (!quiet() || !m_op->waiting || !idle()) {
-        return;
-    }
-    m_op->waiting = false;
-    m_op->deadline = now() + QUIET_TIMEOUT_MS;
-    submit(m_op->commands.front(), SentEnum::STEP);
 }
 
 void CommandRunner::submit(const QString &line, const SentEnum kind)
@@ -569,7 +563,7 @@ void CommandRunner::finish(const TradeStatusEnum status, const QString &reason, 
         // hears the reply finds the terminal as it will stay.
         if (op.replying) {
             m_observer.observeQuietCommand(QuietCommandEnum::END);
-        } else if (!op.waiting) {
+        } else {
             // Submitted and never seen going to MUME (a mapper command, a line MMapper
             // rewrote): it must not stand in the way of matching what is sent later.
             std::erase_if(m_sent, [&op](const Sent &sent) {
@@ -640,7 +634,7 @@ void CommandRunner::beforePlayerLine(const QString & /*line*/)
         submit(QStringLiteral("q"), SentEnum::QUIT);
     } else if (m_op->kind == KindEnum::QUIET) {
         // MUME answers in order: the player's reply comes after the quiet command's prompt,
-        // or, while the command still waits, before it is sent at all. It goes on.
+        // It goes on.
         return;
     }
     abort(QStringLiteral("player input"));
@@ -648,14 +642,6 @@ void CommandRunner::beforePlayerLine(const QString & /*line*/)
 
 void CommandRunner::expire()
 {
-    if (quiet() && m_op->waiting) {
-        if (now() >= m_op->deadline) {
-            finish(TradeStatusEnum::REFUSED, QStringLiteral("not idle"), false);
-        } else {
-            sendQuietWhenIdle();
-        }
-        return;
-    }
     if (!m_op.has_value() || now() < m_op->deadline) {
         return;
     }
@@ -713,7 +699,7 @@ void CommandRunner::onSentToMud(const QString &raw)
     } else if (m_op->replying) {
         // Its reply follows the quiet command's prompt: the window must not outlast that.
         m_observer.observeQuietCommand(QuietCommandEnum::FOREIGN);
-    } else if (!m_op->waiting) {
+    } else {
         m_op->raced = true;
     }
 }
@@ -966,7 +952,6 @@ void CommandRunner::onPrompt()
     }
 
     maybeSetViewer();
-    sendQuietWhenIdle();
 }
 
 void CommandRunner::maybeSetViewer()
