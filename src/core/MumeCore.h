@@ -90,6 +90,11 @@ public:
     [[nodiscard]] std::optional<int64_t> nextTimerDueMs() const;
 
 public:
+    /// The host's map for the position sync (FEAT.414; FrontendSync.h has the file's format).
+    /// With it, MMapper.Map.Position carries `sync`: where the player is when MUME gives no id.
+    /// False with `error` set when the file cannot be read; the map loaded before stays.
+    bool loadSyncMap(std::string_view path, std::string *error = nullptr);
+
     /// The core's log lines ("[Proxy] Connection to server established ...") since the last
     /// call. They also go to Qt's message handler (standard error by default).
     [[nodiscard]] std::vector<std::string> takeLog();

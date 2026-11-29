@@ -578,10 +578,15 @@ void FrontendServer::publishSessionState()
     }
 }
 
+bool FrontendServer::loadSyncMap(const QString &path, QString &error)
+{
+    return m_sync.load(path, error);
+}
+
 void FrontendServer::onRoomPosition(const RoomPosition &position)
 {
     m_serverRoomId = position.serverId;
-    const GmcpMessage msg = frontend_messages::makeMapPosition(position);
+    const GmcpMessage msg = frontend_messages::makeMapPosition(position, m_sync.onPosition(position));
     m_position.reset();
     m_position.emplace(msg);
     publish(msg);

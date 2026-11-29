@@ -1090,6 +1090,20 @@ void MumeXmlParser::move()
     position.area = m_commonData.roomArea.value_or(RoomArea{}).toQString();
     position.terrain = m_commonData.terrain;
     position.exits = m_commonData.roomExits;
+    if (m_commonData.roomDesc.has_value()) {
+        position.description = m_commonData.roomDesc->toQString();
+        position.descriptionShown = true;
+    }
+    position.moved = m_move;
+    {
+        const QString lowered = position.name.trimmed().toLower();
+        const bool blindLine = lowered.startsWith("it is pitch black")
+                               || lowered.startsWith("you just see a dense fog");
+        const PromptFlagsType &prompt = m_commonData.promptFlags;
+        const bool darkPrompt = prompt.isValid() && prompt.isDark();
+        const bool heavyFog = prompt.isValid() && prompt.getFogType() == PromptFogEnum::HEAVY_FOG;
+        position.canSee = !position.name.isEmpty() && !blindLine && !darkPrompt && !heavyFog;
+    }
     m_observer.observeRoomPosition(position);
 
     auto &queue = getQueue();

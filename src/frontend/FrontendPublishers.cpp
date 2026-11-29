@@ -33,6 +33,12 @@ void FrontendServer::registerPublishers()
     bindPublisher(o.sig2_charImproved, makeCharImproved);
     bindPublisher(o.sig2_charConsider, makeCharConsider);
     bindPublisher(o.sig2_charRefused, makeCharRefused);
+    // A refused move: the step sent ahead first did not happen (the position sync's queue).
+    o.sig2_charRefused.connect(m_lifetime, [this](const CharRefused &refused) {
+        if (refused.action == QStringLiteral("move")) {
+            m_sync.onRefused();
+        }
+    });
     bindPublisher(o.sig2_handRaised, makeRoomHandRaised);
     bindPublisher(o.sig2_commGroup, makeCommGroup);
     bindPublisher(o.sig2_roomSocial, makeRoomSocial);
@@ -195,6 +201,7 @@ void FrontendServer::registerSessionHandlers()
     });
 
     o.sig2_disconnected.connect(m_lifetime, [this]() {
+        m_sync.reset();
         m_upstreamConnected = false;
         m_loginPrompt = LoginPrompt{};
         m_loginMemory.reset();

@@ -235,6 +235,8 @@ list(APPEND mmapper_SRCS
         frontend/FrontendReplayState.cpp
         frontend/FrontendReplayState.h
         frontend/FrontendServer.cpp
+        frontend/FrontendSync.cpp
+        frontend/FrontendSync.h
         frontend/FrontendServer.h
         frontend/FrontendSession.cpp
         frontend/FrontendSession.h
@@ -309,6 +311,19 @@ list(FILTER mmapper_SRCS EXCLUDE REGEX "^global/")
 add_library(mm_global STATIC ${mmapper_global_SRCS})
 add_library(mm_map STATIC ${mmapper_map_SRCS})
 
+# mumesync (FEAT.414): position syncing without a room id. Plain C++17 with no Qt, so that it can
+# move into MMapper itself later; the host shows its map through mumesync::MapView.
+add_library(mumesync STATIC
+    sync/MapView.h
+    sync/Sync.cpp
+    sync/Sync.h
+    sync/TextMatch.cpp
+    sync/TextMatch.h
+)
+target_include_directories(mumesync PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+set_target_properties(mumesync PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
+                      POSITION_INDEPENDENT_CODE ON)
+
 # Static: it is linked into one shared object (the game's GDExtension) or one program, so there
 # is no second library to ship and find at run time; its symbols carry no export annotations.
 add_library(mumecore STATIC ${mmapper_SRCS} ${mmapper_QRC})
@@ -321,6 +336,7 @@ target_link_libraries(mumecore PUBLIC
     Qt6::Core
     # note: link order matters on some platforms. include ${mm_libs} twice if you have a link failure.
     ${mm_libs}
+    mumesync
     ${CMAKE_THREAD_LIBS_INIT}
     coverage_config
 )

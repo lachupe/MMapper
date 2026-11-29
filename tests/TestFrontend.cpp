@@ -27,6 +27,7 @@
 #include "../src/parser/GameStateLines.h"
 #include "../src/parser/ItemLines.h"
 #include "../src/parser/LoginLines.h"
+#include "../src/frontend/FrontendSync.h"
 #include "../src/parser/RoomContents.h"
 #include "../src/parser/RoomDoors.h"
 #include "../src/parser/RoomSocial.h"
@@ -694,6 +695,63 @@ void TestFrontend::errorTest()
     QCOMPARE(msg.getName().toQByteArray(), QByteArray("MMapper.Session.Error"));
     QCOMPARE(payloadOf(msg)["code"].toString(), QStringLiteral("read-only"));
     QCOMPARE(payloadOf(msg)["message"].toString(), QStringLiteral("nope"));
+}
+
+void TestFrontend::positionSyncTest()
+{
+    // The built-in core's position sync (FEAT.414): the host's map as FrontendSync's file, the
+    // room displays as RoomPosition, the answer as MMapper.Map.Position's `sync`.
+    FrontendSync sync;
+    QString error;
+    QVERIFY(!sync.isLoaded());
+    QVERIFY(!sync.loadJson(R"({"rooms":[{"key":"a","exits":{"e":{"to":[5]}}}]})", error));
+    QVERIFY(error.contains("out of range"));
+    const QByteArray map = R"({"rooms":[
+        {"key":"square","name":"Town Square","terrain":"city","id":100,
+         "exits":{"e":{"to":[1]}}},
+        {"key":"alley","name":"Dark Alley","terrain":"city","exits":{"w":{"to":[0]},"d":{"to":[2]}}},
+        {"key":"cellar","name":"Cellar","terrain":"indoors","exits":{"u":{"to":[1]}}}]})";
+    QVERIFY2(sync.loadJson(map, error), qPrintable(error));
+    QCOMPARE(sync.roomCount(), size_t{3});
+
+    RoomPosition lit;
+    lit.serverId = ServerRoomId{100};
+    lit.name = "Town Square";
+    lit.terrain = RoomTerrainEnum::CITY;
+    lit.exits[ExitDirEnum::EAST].exists = true;
+    const QJsonObject first = sync.onPosition(lit).value();
+    // Each exit under mumesync's own direction (ExitDirEnum counts N, S, E, W; mumesync N, E, S, W).
+    lit.exits[ExitDirEnum::SOUTH].exists = true;
+    const mumesync::Observation shown = FrontendSync::observationOf(lit);
+    QVERIFY(shown.exits[static_cast<size_t>(mumesync::Dir::East)].shown);
+    QVERIFY(shown.exits[static_cast<size_t>(mumesync::Dir::South)].shown);
+    QVERIFY(!shown.exits[static_cast<size_t>(mumesync::Dir::West)].shown);
+    lit.exits[ExitDirEnum::SOUTH].exists = false;
+    QCOMPARE(first["how"].toString(), QStringLiteral("confirmed"));
+    QCOMPARE(first["room"].toString(), QStringLiteral("square"));
+
+    // East in the dark: the pitch black line, the terrain, no id, no exits.
+    RoomPosition dark;
+    dark.name = "It is pitch black...";
+    dark.terrain = RoomTerrainEnum::CITY;
+    dark.moved = CommandEnum::EAST;
+    dark.canSee = false;
+    const mumesync::Observation seen = FrontendSync::observationOf(dark);
+    QVERIFY(!seen.serverId && !seen.exitsKnown && seen.move == mumesync::Move::East);
+    const QJsonObject second = sync.onPosition(dark).value();
+    QCOMPARE(second["how"].toString(), QStringLiteral("tracked"));
+    QCOMPARE(second["room"].toString(), QStringLiteral("alley"));
+    QCOMPARE(second["steps"].toInt(), 1);
+
+    // Published: MMapper.Map.Position carries it; without a sync, no `sync` field.
+    const QJsonObject withSync = payloadOf(frontend_messages::makeMapPosition(dark, second));
+    QCOMPARE(withSync["sync"].toObject()["room"].toString(), QStringLiteral("alley"));
+    QVERIFY(!payloadOf(frontend_messages::makeMapPosition(dark)).contains("sync"));
+
+    // A teleport into the dark: nothing to go on.
+    dark.moved = CommandEnum::UNKNOWN;
+    QCOMPARE(sync.onPosition(dark).value()["how"].toString(), QStringLiteral("searching"));
+    sync.reset();
 }
 
 void TestFrontend::mapPositionTest()

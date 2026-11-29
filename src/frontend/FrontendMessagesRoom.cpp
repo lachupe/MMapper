@@ -28,7 +28,7 @@ using frontend_json::toGmcpJson;
 
 namespace frontend_messages {
 
-GmcpMessage makeMapPosition(const RoomPosition &position)
+GmcpMessage makeMapPosition(const RoomPosition &position, const std::optional<QJsonObject> &sync)
 {
     QJsonObject obj;
     putRoomRef(obj, position.serverId);
@@ -49,6 +49,9 @@ GmcpMessage makeMapPosition(const RoomPosition &position)
         exits[QString(QLatin1Char(lowercaseDirection(dir)[0]))] = to;
     }
     obj["exits"] = exits;
+    if (sync.has_value()) {
+        obj["sync"] = *sync;
+    }
 
     return GmcpMessage{GmcpMessageTypeEnum::MMAPPER_MAP_POSITION, toGmcpJson(obj)};
 }

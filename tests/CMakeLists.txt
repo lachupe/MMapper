@@ -473,6 +473,10 @@ add_test(NAME TestXmlElements COMMAND TestXmlElements)
 # Frontend protocol (the core's output, with or without the standalone program's WebSocket)
 if(TRUE)
     set(frontend_SRCS
+        ../src/frontend/FrontendSync.cpp
+        ../src/frontend/FrontendSync.h
+        ../src/sync/Sync.cpp
+        ../src/sync/TextMatch.cpp
         ../src/frontend/FrontendLoginMemory.cpp
         ../src/frontend/FrontendLoginMemory.h
         ../src/frontend/FrontendMessagesAccount.cpp
@@ -626,3 +630,9 @@ set_target_properties(
   COMPILE_FLAGS "${WARNING_FLAGS}"
 )
 add_test(NAME TestMumeCore COMMAND TestMumeCore)
+
+# mumesync (FEAT.414): plain C++, no Qt; its own in-memory maps and generated walks.
+add_executable(TestMumeSync TestMumeSync.cpp)
+target_link_libraries(TestMumeSync PRIVATE mumesync)
+set_target_properties(TestMumeSync PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+add_test(NAME TestMumeSync COMMAND TestMumeSync)
