@@ -12,6 +12,9 @@
 namespace thread_utils {
 
 NODISCARD extern bool isOnMainThread();
+/// Without a QCoreApplication (MMapper's core embedded as a library), the thread that calls this
+/// counts as the main thread.
+extern void setMainThreadWithoutApplication();
 
 #define ABORT_IF_NOT_ON_MAIN_THREAD() ::thread_utils::abortIfNotOnMainThread(MM_SOURCE_LOCATION())
 extern void abortIfNotOnMainThread(mm::source_location loc);

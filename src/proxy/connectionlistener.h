@@ -7,37 +7,25 @@
 
 #include "../observer/gameobserver.h"
 
+#include <functional>
 #include <memory>
-#include <vector>
 
-#include <QHostAddress>
 #include <QPointer>
 #include <QString>
-#include <QTcpServer>
 #include <QtCore>
 #include <QtGlobal>
 
-class ConnectionListener;
+class MudSocket;
 class MumeClock;
 class Proxy;
 class QObject;
-
-class NODISCARD_QOBJECT ConnectionListenerTcpServer final : public QTcpServer
-{
-    Q_OBJECT
-
-public:
-    explicit ConnectionListenerTcpServer(ConnectionListener *parent);
-    ~ConnectionListenerTcpServer() final;
-
-protected:
-    void incomingConnection(qintptr socketDescriptor) override;
-
-signals:
-    void signal_incomingConnection(qintptr socketDescriptor);
-};
+struct MumeSocketOutputs;
 
 #include "AbstractSocket.h"
+
+// The session slot: the one downstream client and its Proxy. It has no network of its own
+// (MMapper's core is a library on Qt Core): the standalone mmapper-core accepts the telnet proxy
+// port's clients (ProxyPortServer) and gives the proxy its MUME socket through the factory.
 
 class NODISCARD_QOBJECT ConnectionListener final : public QObject
 {
@@ -52,8 +40,6 @@ public:
 private:
     MumeClock &m_mumeClock;
     GameObserver &m_gameOberver;
-    using ServerList = std::vector<QPointer<ConnectionListenerTcpServer>>;
-    ServerList m_servers;
     QPointer<Proxy> m_proxy;
 
 public:
@@ -61,10 +47,18 @@ public:
     ~ConnectionListener() final;
 
 public:
-    /// Binds the proxy port (the settings' local port). Throws on failure.
-    void listen();
+    /// Makes the connection to MUME of each new Proxy: MumeFallbackSocket in the standalone
+    /// program, HostMudSocket in a program that embeds the core.
+    using MudSocketFactory
+        = std::function<std::unique_ptr<MudSocket>(QObject *parent, MumeSocketOutputs &outputs)>;
+    void setMudSocketFactory(MudSocketFactory factory) { m_mudSocketFactory = std::move(factory); }
+    NODISCARD std::unique_ptr<MudSocket> createMudSocket(QObject *parent,
+                                                         MumeSocketOutputs &outputs);
     /// The proxy's and the parser's log messages ("mod", "message"), on sig_log.
     void log(const QString &mod, const QString &msg) { emit sig_log(mod, msg); }
+
+private:
+    MudSocketFactory m_mudSocketFactory;
 
 private:
     void log(const QString &msg) { log("Listener", msg); }
@@ -76,7 +70,4 @@ signals:
     /// Emitted while the old session is still being destroyed, so act on it through a
     /// queued connection rather than inspecting hasClient() straight away.
     void sig_clientDisconnected();
-
-protected slots:
-    void slot_onIncomingConnection(qintptr socketDescriptor);
 };

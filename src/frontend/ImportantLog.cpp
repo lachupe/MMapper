@@ -62,7 +62,7 @@ ImportantLog::ImportantLog(Publish publish)
 {
     m_timer.setSingleShot(true);
     m_timer.setInterval(WINDOW_MS);
-    QObject::connect(&m_timer, &QTimer::timeout, [this]() { flush(); });
+    QObject::connect(&m_timer, &CoreTimer::timeout, [this]() { flush(); });
 }
 
 ImportantLog::~ImportantLog() = default;

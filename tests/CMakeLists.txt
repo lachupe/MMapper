@@ -47,7 +47,6 @@ set_target_properties(mm_test PROPERTIES
 target_link_libraries(mm_test
     mm_global
     Qt6::Core
-    Qt6::Network
     coverage_config
 )
 
@@ -125,7 +124,6 @@ add_dependencies(TestClock mm_test mm_global)
 target_link_libraries(TestClock
         mm_test
         mm_global
-        Qt6::Network
         Qt6::Test
         coverage_config)
 set_target_properties(
@@ -145,7 +143,6 @@ target_link_libraries(TestParser
         mm_map
         mm_test
         mm_global
-        Qt6::Network
         Qt6::Test
         coverage_config)
 set_target_properties(
@@ -473,8 +470,8 @@ set_target_properties(
 )
 add_test(NAME TestXmlElements COMMAND TestXmlElements)
 
-# Frontend protocol
-if(WITH_FRONTEND)
+# Frontend protocol (the core's output, with or without the standalone program's WebSocket)
+if(TRUE)
     set(frontend_SRCS
         ../src/frontend/FrontendLoginMemory.cpp
         ../src/frontend/FrontendLoginMemory.h
@@ -511,8 +508,7 @@ if(WITH_FRONTEND)
             mm_map
             mm_test
             mm_global
-            Qt6::Network
-            Qt6::Test
+                Qt6::Test
             coverage_config)
     set_target_properties(
       TestFrontend PROPERTIES
@@ -545,8 +541,7 @@ if(WITH_FRONTEND)
             mm_map
             mm_test
             mm_global
-            Qt6::Network
-            Qt6::Test
+                Qt6::Test
             coverage_config)
     set_target_properties(
       TestLogRules PROPERTIES
@@ -614,3 +609,20 @@ add_test(NAME TestGlobal COMMAND TestGlobal)
 # No absolute /home/<user> paths in committed sources and tests (ARCH.19).
 add_test(NAME NoAbsoluteHomePaths
     COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/.. -P ${CMAKE_CURRENT_SOURCE_DIR}/check_no_home_paths.cmake)
+
+# The core library on its own: a plain main(), no QCoreApplication, no event loop. It feeds a
+# recorded MUME stream (telnet, GMCP, XML; once MCCP-compressed) and checks what comes out.
+add_executable(TestMumeCore TestMumeCore.cpp)
+target_link_libraries(TestMumeCore mumecore)
+if(WITH_ZLIB)
+    target_include_directories(TestMumeCore SYSTEM PRIVATE ${ZLIB_INCLUDE_DIRS})
+    target_link_libraries(TestMumeCore ${ZLIB_LIBRARIES})
+endif()
+set_target_properties(
+  TestMumeCore PROPERTIES
+  CXX_STANDARD 20
+  CXX_STANDARD_REQUIRED ON
+  CXX_EXTENSIONS OFF
+  COMPILE_FLAGS "${WARNING_FLAGS}"
+)
+add_test(NAME TestMumeCore COMMAND TestMumeCore)

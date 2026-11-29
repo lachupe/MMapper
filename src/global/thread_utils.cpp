@@ -7,6 +7,7 @@
 #include "../global/Version.h"
 #endif
 
+#include <atomic>
 #include <iostream>
 
 #include <QObject>
@@ -15,10 +16,21 @@
 
 namespace thread_utils {
 
+namespace {
+std::atomic<QThread *> g_mainThreadWithoutApplication{nullptr};
+} // namespace
+
+void setMainThreadWithoutApplication()
+{
+    g_mainThreadWithoutApplication = QThread::currentThread();
+}
+
 NODISCARD bool isOnMainThread()
 {
     if (QCoreApplication *const inst = QCoreApplication::instance()) {
         return QThread::currentThread() == inst->thread();
+    } else if (QThread *const main = g_mainThreadWithoutApplication) {
+        return QThread::currentThread() == main;
     } else {
         return false;
     }

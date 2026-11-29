@@ -5,8 +5,8 @@
 // Author: Marek Krejza <krejza@gmail.com> (Caligor)
 // Author: Nils Schimmelmann <nschimme@gmail.com> (Jahara)
 
-#include "../global/AnsiTextUtils.h"
 #include "../global/io.h"
+#include "MudSocket.h"
 #include "TaggedBytes.h"
 
 #include <QAbstractSocket>
@@ -24,38 +24,6 @@
 #ifndef Q_OS_WASM
 class QSslError;
 #endif
-
-struct NODISCARD AnsiWarningMessage final
-{
-    AnsiColor16Enum fg = AnsiColor16Enum::white;
-    AnsiColor16Enum bg = AnsiColor16Enum::red;
-    QString title;
-    QString msg;
-};
-
-struct NODISCARD MumeSocketOutputs
-{
-public:
-    virtual ~MumeSocketOutputs();
-
-public:
-    void onConnected() { virt_onConnected(); }
-    void onDisconnected() { virt_onDisconnected(); }
-    void onSocketWarning(const AnsiWarningMessage &msg) { virt_onSocketWarning(msg); }
-    void onSocketError(const QString &msg) { virt_onSocketError(msg); }
-    void onSocketStatus(const QString &msg) { virt_onSocketStatus(msg); }
-    void onProcessMudStream(const TelnetIacBytes &bytes) { virt_onProcessMudStream(bytes); }
-    void onLog(const QString &msg) { virt_onLog(msg); }
-
-private:
-    virtual void virt_onConnected() = 0;
-    virtual void virt_onDisconnected() = 0;
-    virtual void virt_onSocketWarning(const AnsiWarningMessage &) = 0;
-    virtual void virt_onSocketError(const QString & /*errorString*/) = 0;
-    virtual void virt_onSocketStatus(const QString & /*statusString*/) = 0;
-    virtual void virt_onProcessMudStream(const TelnetIacBytes & /*buffer*/) = 0;
-    virtual void virt_onLog(const QString &) = 0;
-};
 
 class MumeSocket;
 

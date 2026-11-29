@@ -4,11 +4,12 @@
 
 #include "VirtualSocket.h"
 
+#include "../global/CoreTimer.h"
+
 #include <algorithm>
 #include <stdexcept>
 
 #include <QPointer>
-#include <QTimer>
 
 VirtualSocket::VirtualSocket(QObject *parent)
     : AbstractSocket(parent)
@@ -72,7 +73,7 @@ void VirtualSocket::slot_onPeerDestroyed()
 void VirtualSocket::writeToPeer(const QByteArray &data)
 {
     m_buffer.append(data);
-    QTimer::singleShot(0, this, [this]() { emit readyRead(); });
+    CoreTimer::singleShot(0, this, [this]() { emit readyRead(); });
 }
 
 qint64 VirtualSocket::bytesAvailable() const

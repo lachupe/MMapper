@@ -20,14 +20,9 @@
 
 #include <QDateTime>
 #include <QDebug>
-#include <QDir>
-#include <QFileInfo>
-#include <QHostAddress>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QUuid>
-#include <QWebSocket>
-#include <QWebSocketServer>
 
 namespace {
 
@@ -36,6 +31,8 @@ namespace {
 constexpr const qint64 MAX_FRAME_BYTES = 64 * 1024;
 
 } // namespace
+
+FrontendPeer::~FrontendPeer() = default;
 
 FrontendServer::FrontendServer(GameObserver &observer,
                                ConnectionListener &listener,
@@ -62,7 +59,7 @@ FrontendServer::FrontendServer(GameObserver &observer,
     // The viewer setting is in MMapper.Session.State.
     m_runner.setViewerChanged([this]() { publishSessionState(); });
     m_runnerTimer.setInterval(250);
-    connect(&m_runnerTimer, &QTimer::timeout, this, [this]() {
+    connect(&m_runnerTimer, &CoreTimer::timeout, this, [this]() {
         m_runner.expire();
         if (!m_runner.busy()) {
             m_runnerTimer.stop();
@@ -72,7 +69,7 @@ FrontendServer::FrontendServer(GameObserver &observer,
     // The bleeding ends when MUME has been quiet about it for a while: checked when that time
     // comes (publishCharAffects() sets the timer), as well as at the player's next event.
     m_bleedTimer.setSingleShot(true);
-    connect(&m_bleedTimer, &QTimer::timeout, this, [this]() {
+    connect(&m_bleedTimer, &CoreTimer::timeout, this, [this]() {
         if (m_charAffects.tick(QDateTime::currentSecsSinceEpoch())) {
             publishCharAffects();
         }
@@ -81,45 +78,17 @@ FrontendServer::FrontendServer(GameObserver &observer,
     registerSessionHandlers();
     registerPublishers();
 
-    // Queued on purpose: the signal is emitted while the old session is still being torn
-    // down, so the slot only actually frees up once the event loop has unwound.
-    connect(&m_listener,
-            &ConnectionListener::sig_clientDisconnected,
-            this,
-            &FrontendServer::offerSession,
-            Qt::QueuedConnection);
+    // Deferred on purpose: the signal is emitted while the old session is still being torn
+    // down, so the slot only actually frees up once that has unwound (the next CoreTimer pass).
+    connect(&m_listener, &ConnectionListener::sig_clientDisconnected, this, [this]() {
+        CoreTimer::singleShot(0, this, [this]() { offerSession(); });
+    });
 }
 
 FrontendServer::~FrontendServer()
 {
-    for (Client &client : m_clients) {
-        if (client.socket != nullptr) {
-            client.socket->close();
-        }
-    }
+    // The transports own their frontends and close them.
     m_clients.clear();
-}
-
-bool FrontendServer::listen(const quint16 port)
-{
-    if (m_server != nullptr) {
-        return m_server->isListening();
-    }
-
-    m_server = new QWebSocketServer(QStringLiteral("MMapper Frontend"),
-                                    QWebSocketServer::NonSecureMode,
-                                    this);
-
-    if (!m_server->listen(QHostAddress::LocalHost, port)) {
-        log(QString("Failed to listen on 127.0.0.1:%1 (%2)").arg(port).arg(m_server->errorString()));
-        delete m_server;
-        m_server = nullptr;
-        return false;
-    }
-
-    connect(m_server, &QWebSocketServer::newConnection, this, &FrontendServer::onNewConnection);
-    log(QString("Listening on ws://127.0.0.1:%1").arg(m_server->serverPort()));
-    return true;
 }
 
 void FrontendServer::log(const QString &msg)
@@ -130,39 +99,28 @@ void FrontendServer::log(const QString &msg)
     emit sig_log("Frontend", msg);
 }
 
-bool FrontendServer::isListening() const
+void FrontendServer::addPeer(FrontendPeer &peer)
 {
-    return m_server != nullptr && m_server->isListening();
-}
-
-void FrontendServer::onNewConnection()
-{
-    while (m_server != nullptr && m_server->hasPendingConnections()) {
-        QWebSocket *const socket = m_server->nextPendingConnection();
-        if (socket == nullptr) {
-            continue;
-        }
-
-        connect(socket, &QWebSocket::textMessageReceived, this, [this, socket](const QString &s) {
-            onTextMessage(socket, s);
-        });
-        connect(socket, &QWebSocket::disconnected, this, [this, socket]() {
-            onDisconnected(socket);
-        });
-
-        m_clients.push_back(Client{socket, FrontendSubscriptions{}, QStringLiteral("unnamed")});
-        // Offered the session straight away, so that a frontend used on its own is a
-        // complete client rather than a viewer waiting for someone else to log in.
-        const bool driving = tryTakeSession(m_clients.back());
-        log(QString("Frontend connected, %1 (%2 total)")
-                .arg(driving ? "driving" : "observing")
-                .arg(m_clients.size()));
-        emit sig_clientCountChanged(static_cast<int>(m_clients.size()));
+    FrontendPeer *const socket = &peer;
+    if (findClient(socket) != nullptr) {
+        return;
     }
+    m_clients.push_back(Client{socket, FrontendSubscriptions{}, QStringLiteral("unnamed")});
+    // Offered the session straight away, so that a frontend used on its own is a
+    // complete client rather than a viewer waiting for someone else to log in.
+    const bool driving = tryTakeSession(m_clients.back());
+    log(QString("Frontend connected, %1 (%2 total)")
+            .arg(driving ? "driving" : "observing")
+            .arg(m_clients.size()));
+    emit sig_clientCountChanged(static_cast<int>(m_clients.size()));
 }
 
-void FrontendServer::onDisconnected(QWebSocket *const socket)
+void FrontendServer::removePeer(FrontendPeer &peer)
 {
+    FrontendPeer *const socket = &peer;
+    if (findClient(socket) == nullptr) {
+        return;
+    }
     const bool wasDriving = m_driver == socket;
     if (wasDriving) {
         releaseSession();
@@ -171,7 +129,6 @@ void FrontendServer::onDisconnected(QWebSocket *const socket)
     updateViewerClaim();
     log(QString("Frontend disconnected (%1 remaining)").arg(m_clients.size()));
     emit sig_clientCountChanged(static_cast<int>(m_clients.size()));
-    socket->deleteLater();
 
     // The freed session is picked up by offerSession(), once the proxy teardown started by
     // releaseSession() has finished and ConnectionListener reports the slot free again.
@@ -188,7 +145,7 @@ void FrontendServer::offerSession()
     }
 }
 
-FrontendServer::Client *FrontendServer::findClient(QWebSocket *const socket)
+FrontendServer::Client *FrontendServer::findClient(FrontendPeer *const socket)
 {
     const auto it = std::find_if(m_clients.begin(), m_clients.end(), [socket](const Client &c) {
         return c.socket == socket;
@@ -196,8 +153,9 @@ FrontendServer::Client *FrontendServer::findClient(QWebSocket *const socket)
     return (it == m_clients.end()) ? nullptr : &*it;
 }
 
-void FrontendServer::onTextMessage(QWebSocket *const socket, const QString &frame)
+void FrontendServer::receiveFrame(FrontendPeer &peer, const QString &frame)
 {
+    FrontendPeer *const socket = &peer;
     Client *const client = findClient(socket);
     if (client == nullptr) {
         return;
@@ -207,7 +165,7 @@ void FrontendServer::onTextMessage(QWebSocket *const socket, const QString &fram
     if (raw.size() > MAX_FRAME_BYTES) {
         // Oversized framing is not a normal bad request; drop the connection.
         log(QString("Frontend sent %1 bytes; closing").arg(raw.size()));
-        socket->close();
+        socket->closePeer();
         return;
     }
 
@@ -586,7 +544,7 @@ void FrontendServer::sendTo(Client &client, const GmcpMessage &msg)
     if (client.socket == nullptr || !client.subscriptions.wants(msg)) {
         return;
     }
-    client.socket->sendTextMessage(QString::fromUtf8(msg.toRawBytes()));
+    client.socket->sendFrame(QString::fromUtf8(msg.toRawBytes()));
 }
 
 void FrontendServer::replayTo(Client &client)

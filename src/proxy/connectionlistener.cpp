@@ -11,25 +11,12 @@
 #include "../global/Charset.h"
 #include "../global/MakeQPointer.h"
 #include "../global/TextUtils.h"
-#include "TcpSocket.h"
+#include "MudSocket.h"
 #include "proxy.h"
 
 #include <memory>
 #include <sstream>
-
-#include <QTcpSocket>
-#include <QThread>
-
-ConnectionListenerTcpServer::ConnectionListenerTcpServer(ConnectionListener *const parent)
-    : QTcpServer(parent)
-{}
-
-ConnectionListenerTcpServer::~ConnectionListenerTcpServer() = default;
-
-void ConnectionListenerTcpServer::incomingConnection(qintptr socketDescriptor)
-{
-    emit signal_incomingConnection(socketDescriptor);
-}
+#include <stdexcept>
 
 ConnectionListener::ConnectionListener(MumeClock &mc, GameObserver &go, QObject *const parent)
     : QObject(parent)
@@ -53,51 +40,13 @@ ConnectionListener::~ConnectionListener()
     }
 }
 
-void ConnectionListener::listen()
+std::unique_ptr<MudSocket> ConnectionListener::createMudSocket(QObject *const parent,
+                                                               MumeSocketOutputs &outputs)
 {
-    if constexpr (CURRENT_PLATFORM == PlatformEnum::Wasm) {
-        return;
+    if (!m_mudSocketFactory) {
+        throw std::runtime_error("ConnectionListener has no MUME socket factory");
     }
-    const auto &settings = getConfig().connection;
-    const auto hostAdress = settings.proxyListensOnAnyInterface ? QHostAddress::Any
-                                                                : QHostAddress::LocalHost;
-    const auto port = settings.localPort;
-
-    const auto createServer = [this]() {
-        auto server = mmqt::makeQPointer<ConnectionListenerTcpServer>(this);
-        server->setMaxPendingConnections(1);
-        connect(server, &ConnectionListenerTcpServer::acceptError, this, [this, server]() {
-            log(QString("Encountered an error: %1").arg(server->errorString()));
-        });
-        connect(server,
-                &ConnectionListenerTcpServer::signal_incomingConnection,
-                this,
-                &ConnectionListener::slot_onIncomingConnection);
-        return server;
-    };
-
-    // Construct the first server
-    m_servers.emplace_back(createServer());
-    auto &server = m_servers.back();
-    if (!server->listen(hostAdress, port)) {
-        throw std::runtime_error(mmqt::toStdStringUtf8(server->errorString()));
-    }
-
-    // Construct a second server for localhost IPv6 if we're only listening on localhost IPv4
-    if (!settings.proxyListensOnAnyInterface) {
-        m_servers.emplace_back(createServer());
-        auto &serverIPv6 = m_servers.back();
-        if (!serverIPv6->listen(QHostAddress::LocalHostIPv6, port)) {
-            throw std::runtime_error(mmqt::toStdStringUtf8(serverIPv6->errorString()));
-        }
-    }
-}
-
-void ConnectionListener::slot_onIncomingConnection(qintptr socketDescriptor)
-{
-    auto socket = std::make_unique<TcpSocket>(socketDescriptor, this);
-    emit sig_clientSuccessfullyConnected();
-    startClient(std::move(socket));
+    return m_mudSocketFactory(parent, outputs);
 }
 
 void ConnectionListener::startClient(std::unique_ptr<AbstractSocket> socket)

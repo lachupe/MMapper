@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 The MMapper Authors
 
+#include "../global/CoreTimer.h"
 #include "../global/RuleOf5.h"
 #include "../global/macros.h"
 #include "../parser/LineTags.h"
@@ -18,7 +19,6 @@
 #include <QJsonObject>
 #include <QString>
 #include <QStringList>
-#include <QTimer>
 
 /// The prioritised Log (MMapper.Log, spec section 37): ranks every line MMapper read from MUME
 /// (GameObserver::sig2_lineFacts) by the rules (LogRuleSet) and publishes the lines above 0 as
@@ -74,7 +74,7 @@ private:
     NowMs m_nowMs;
     LogRuleSet m_rules;
     std::vector<LineFacts> m_window;
-    QTimer m_timer;
+    CoreTimer m_timer;
     std::deque<Ranked> m_recent;
     int64_t m_seq = 0;
 

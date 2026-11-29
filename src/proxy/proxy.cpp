@@ -8,6 +8,7 @@
 
 #include "../clock/mumeclock.h"
 #include "../configuration/configuration.h"
+#include "../global/CoreTimer.h"
 #include "../global/LineUtils.h"
 #include "../global/MakeQPointer.h"
 #include "../global/SendToUser.h"
@@ -18,11 +19,11 @@
 #include "../parser/abstractparser.h"
 #include "../parser/mumexmlparser.h"
 #include "AbstractSocket.h"
+#include "MudSocket.h"
 #include "MudTelnet.h"
 #include "PromptNewlines.h"
 #include "UserTelnet.h"
 #include "connectionlistener.h"
-#include "mumesocket.h"
 #include "telnetfilter.h"
 
 #include <cassert>
@@ -34,8 +35,6 @@
 #include <QMessageLogContext>
 #include <QObject>
 #include <QScopedPointer>
-#include <QSslSocket>
-#include <QTcpSocket>
 
 using mmqt::makeQPointer;
 
@@ -321,7 +320,7 @@ void Proxy::allocMudSocket()
     auto &pipe = getPipeline();
     auto &out = pipe.outputs.mud.mudSocketOutputs = std::make_unique<LocalMumeSocketOutputs>(*this);
     auto &outputs = deref(out);
-    pipe.mud.mudSocket = std::make_unique<MumeFallbackSocket>(this, outputs);
+    pipe.mud.mudSocket = m_listener.createMudSocket(this, outputs);
 }
 
 void Proxy::allocUserTelnet()
@@ -776,7 +775,7 @@ void Proxy::onMudError(const QString &errorStr)
         m_serverState = ServerStateEnum::Offline;
     } else {
         // Terminate connection
-        deleteLater();
+        core_timers::deleteLater(this);
     }
 }
 
@@ -784,7 +783,7 @@ void Proxy::userTerminatedConnection()
 {
     log("User terminated connection ...");
     getMudParser().onReset();
-    deleteLater();
+    core_timers::deleteLater(this);
 }
 
 void Proxy::mudTerminatedConnection()
@@ -807,7 +806,7 @@ void Proxy::mudTerminatedConnection()
         sendPromptToUser();
     } else {
         // Terminate connection
-        deleteLater();
+        core_timers::deleteLater(this);
     }
 }
 

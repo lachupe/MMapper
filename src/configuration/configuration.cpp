@@ -10,8 +10,6 @@
 #include <cassert>
 #include <thread>
 
-#include <QSslSocket>
-
 namespace { // anonymous
 std::thread::id g_thread{};
 std::atomic_bool g_config_enteredMain{false};
@@ -19,12 +17,9 @@ std::atomic_bool g_config_enteredMain{false};
 
 Configuration::Configuration()
 {
-#ifndef Q_OS_WASM
-    // REVISIT: This should be true if WebSocket mode is enabled?
-    connection.tlsEncryption = QSslSocket::supportsSsl();
-#else
+    // The core has no network of its own (no Qt Network): the standalone mmapper-core sets
+    // connection.tlsEncryption from QSslSocket::supportsSsl() in main().
     connection.tlsEncryption = true;
-#endif
 }
 
 void setEnteredMain()

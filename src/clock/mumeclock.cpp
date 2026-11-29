@@ -113,7 +113,7 @@ MumeClock::MumeClock(int64_t mumeEpoch, GameObserver &observer, QObject *const p
 {
     m_observer.sig2_sentToUserGmcp.connect(m_lifetime,
                                            [this](const GmcpMessage &gmcp) { onUserGmcp(gmcp); });
-    connect(&m_timer, &QTimer::timeout, this, &MumeClock::slot_tick);
+    connect(&m_timer, &CoreTimer::timeout, this, &MumeClock::slot_tick);
     m_timer.start(1000);
 }
 

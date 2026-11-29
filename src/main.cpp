@@ -7,20 +7,31 @@
 // MMapper's core: a headless backend for a frontend such as mume3d. It connects to MUME, offers
 // the local telnet proxy port for a MUD client, parses what MUME sends, and publishes it over
 // the frontend protocol's local WebSocket. It keeps no map and shows no window.
+//
+// This program is the network around the core library (mumecore, Qt Core only): the MUME socket
+// (NetworkMudSocket), the proxy port (ProxyPortServer) and the frontend WebSocket
+// (FrontendWebSocketServer). The core's timers run off this program's event loop through
+// core_timers' wake hook.
 
 #include "./clock/mumeclock.h"
 #include "./configuration/configuration.h"
 #include "./global/ConfigConsts-Computed.h"
 #include "./global/ConfigConsts.h"
+#include "./global/CoreTimer.h"
 #include "./global/Version.h"
 #include "./global/WinSock.h"
 #include "./observer/gameobserver.h"
 #include "./proxy/connectionlistener.h"
+#include "./standalone/NetworkMudSocket.h"
+#include "./standalone/ProxyPortServer.h"
 
 #ifndef MMAPPER_NO_FRONTEND
 #include "./frontend/FrontendServer.h"
+#include "./standalone/FrontendWebSocketServer.h"
 #endif
 
+#include <algorithm>
+#include <climits>
 #include <csignal>
 #include <cstdio>
 #include <memory>
@@ -30,6 +41,8 @@
 #include <QCommandLineParser>
 #include <QCoreApplication>
 #include <QDebug>
+#include <QElapsedTimer>
+#include <QSslSocket>
 #include <QTimer>
 
 namespace {
@@ -63,6 +76,8 @@ NODISCARD bool applyCommandLine(const QCommandLineParser &parser,
                                 const QCommandLineOption &noFrontend)
 {
     auto &connection = setConfig().connection;
+    // Encryption is required wherever TLS is there (MMapper's default).
+    connection.tlsEncryption = QSslSocket::supportsSsl();
     const auto readPort = [&parser](const QCommandLineOption &option, uint16_t &into) {
         if (!parser.isSet(option)) {
             return true;
@@ -119,6 +134,8 @@ int main(int argc, char **argv)
     }
 
     QCoreApplication app(argc, argv);
+    // The shipped Log rules (:/log/rules.json) are in the core library's resources.
+    Q_INIT_RESOURCE(core);
     QCoreApplication::setApplicationName(QStringLiteral("mmapper-core"));
     QCoreApplication::setApplicationVersion(QString::fromUtf8(getMMapperVersion()));
 
@@ -157,6 +174,29 @@ int main(int argc, char **argv)
 
     auto tryLoadingWinSock = std::make_unique<WinSock>();
 
+    // The core's timers (CoreTimer) on this program's clock and event loop: whenever one is
+    // started, `pump` is set for the earliest that is due.
+    QElapsedTimer monotonic;
+    monotonic.start();
+    const auto nowMs = [&monotonic]() { return static_cast<int64_t>(monotonic.elapsed()); };
+    core_timers::advanceTo(nowMs());
+    QTimer pump;
+    pump.setSingleShot(true);
+    const auto armPump = [&pump, &nowMs]() {
+        if (const auto due = core_timers::nextDue()) {
+            const int delay = static_cast<int>(
+                std::clamp<int64_t>(*due - nowMs(), 0, static_cast<int64_t>(INT_MAX)));
+            if (!pump.isActive() || pump.remainingTime() > delay) {
+                pump.start(delay);
+            }
+        }
+    };
+    QObject::connect(&pump, &QTimer::timeout, &app, [&nowMs, &armPump]() {
+        core_timers::advanceTo(nowMs());
+        armPump();
+    });
+    core_timers::setWakeHook([&armPump](int64_t) { armPump(); });
+
     const auto &connection = getConfig().connection;
     qInfo().noquote() << "[core] MUME" << connection.remoteServerName << connection.remotePort
                       << (connection.tlsEncryption ? "(encrypted only)" : "(plain text allowed)");
@@ -164,6 +204,10 @@ int main(int argc, char **argv)
     GameObserver observer;
     MumeClock clock{getConfig().mumeClock.startEpoch, observer, nullptr};
     ConnectionListener listener{clock, observer, nullptr};
+    listener.setMudSocketFactory([](QObject *const parent, MumeSocketOutputs &outputs) {
+        return std::unique_ptr<MudSocket>{std::make_unique<NetworkMudSocket>(parent, outputs)};
+    });
+    ProxyPortServer proxyPortServer{listener, nullptr};
     QObject::connect(&listener,
                      &ConnectionListener::sig_log,
                      &app,
@@ -171,7 +215,7 @@ int main(int argc, char **argv)
                          qInfo().noquote() << "[" + mod + "]" << msg;
                      });
     try {
-        listener.listen();
+        proxyPortServer.listen();
     } catch (const std::exception &e) {
         qCritical().noquote() << "[core] Cannot listen on the proxy port" << connection.localPort
                               << ":" << e.what();
@@ -183,10 +227,12 @@ int main(int argc, char **argv)
 
 #ifndef MMAPPER_NO_FRONTEND
     std::unique_ptr<FrontendServer> frontend;
+    std::unique_ptr<FrontendWebSocketServer> frontendSocket;
     if (connection.frontendEnabled) {
         frontend = std::make_unique<FrontendServer>(observer, listener, nullptr);
         frontend->setClock(clock);
-        if (!frontend->listen(connection.frontendPort)) {
+        frontendSocket = std::make_unique<FrontendWebSocketServer>(*frontend, nullptr);
+        if (!frontendSocket->listen(connection.frontendPort)) {
             return 1;
         }
     } else {
@@ -204,11 +250,14 @@ int main(int argc, char **argv)
         }
     });
     quitPoll.start(100);
+    armPump();
 
     const int ret = QCoreApplication::exec();
     qInfo() << "[core] Exiting.";
 #ifndef MMAPPER_NO_FRONTEND
+    frontendSocket.reset();
     frontend.reset();
 #endif
+    core_timers::setWakeHook({});
     return ret;
 }

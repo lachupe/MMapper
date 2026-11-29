@@ -3,6 +3,7 @@
 // Copyright (C) 2026 The MMapper Authors
 
 #include "../clock/mumemoment.h"
+#include "../global/CoreTimer.h"
 #include "../global/Signal2.h"
 #include "../global/macros.h"
 #include "../map/roomid.h"
@@ -13,6 +14,7 @@
 #include "CommandRunner.h"
 #include "FrontendLoginMemory.h"
 #include "FrontendMessages.h"
+#include "FrontendPeer.h"
 #include "FrontendReplayState.h"
 #include "FrontendSession.h"
 #include "FrontendSubscriptions.h"
@@ -27,7 +29,6 @@
 
 #include <QObject>
 #include <QString>
-#include <QTimer>
 
 class ConnectionListener;
 class GameObserver;
@@ -35,10 +36,11 @@ struct GroundState;
 struct ItemBlock;
 class MumeClock;
 struct RoomContentsSnapshot;
-class QWebSocket;
-class QWebSocketServer;
 
-/// A WebSocket endpoint that publishes MMapper's session to external frontends.
+/// Publishes MMapper's session to frontends, whatever carries their frames (FrontendPeer): the
+/// standalone program's WebSocket server (FrontendWebSocketServer) or a program that embeds the
+/// core (MumeCore). It has no transport, socket or event loop of its own; its timers are
+/// CoreTimers.
 ///
 /// Any number of frontends may watch a session. At most one may drive it, because MMapper
 /// accepts a single downstream client: the first frontend to connect while that slot is
@@ -96,7 +98,7 @@ class NODISCARD_QOBJECT FrontendServer final : public QObject
 private:
     struct NODISCARD Client final
     {
-        QWebSocket *socket = nullptr;
+        FrontendPeer *socket = nullptr;
         FrontendSubscriptions subscriptions;
         QString name;
         /// What this frontend asked to be spared in its terminal output: nothing, to begin with.
@@ -106,13 +108,12 @@ private:
 private:
     GameObserver &m_observer;
     ConnectionListener &m_listener;
-    QWebSocketServer *m_server = nullptr;
     std::vector<Client> m_clients;
 
     /// Attached only while a frontend is driving the session.
     FrontendSession m_session;
     /// The frontend holding m_session, or null when none is driving.
-    QWebSocket *m_driver = nullptr;
+    FrontendPeer *m_driver = nullptr;
 
     /// Runs MMapper.Trade.Request through m_session, and keeps MUME's viewer setting.
     CommandRunner m_runner;
@@ -120,7 +121,7 @@ private:
     ImportantLog m_importantLog;
     /// Four times a second while an operation runs: its step's time may be up, or MUME idle
     /// at last for a quiet command that waits.
-    QTimer m_runnerTimer;
+    CoreTimer m_runnerTimer;
 
     /// What a frontend that connects mid-session is told: the state MUME has described, with
     /// every change since folded in, and the snapshots built here (time, ground, room contents,
@@ -132,7 +133,7 @@ private:
     /// Hunger and thirst as the lines last said them (MMapper.Char.Needs).
     CharNeedsTracker m_charNeeds;
     /// Fires when the bleeding kept in m_charAffects would end for lack of bleed lines.
-    QTimer m_bleedTimer;
+    CoreTimer m_bleedTimer;
 
     bool m_upstreamConnected = false;
     bool m_echo = true;
@@ -165,13 +166,15 @@ public:
     ~FrontendServer() final;
 
 public:
-    /// Binds to the loopback interface. Returns false and logs on failure.
-    ///
-    /// Loopback only, deliberately: a frontend sees everything the player sees, so this is
-    /// not something to expose to a network without authentication first.
-    NODISCARD bool listen(quint16 port);
+    /// A frontend joins: it is offered the session at once, and drives it if it is free.
+    void addPeer(FrontendPeer &peer);
+    /// A frontend left (its connection closed); it must not be used after this.
+    void removePeer(FrontendPeer &peer);
+    /// One frame from a frontend, `Package.Name <optional json>`.
+    void receiveFrame(FrontendPeer &peer, const QString &frame);
+    /// True while `peer` drives the session.
+    NODISCARD bool isDriving(const FrontendPeer &peer) const { return m_driver == &peer; }
 
-    NODISCARD bool isListening() const;
     NODISCARD size_t clientCount() const { return m_clients.size(); }
 
 public:
@@ -207,12 +210,7 @@ signals:
     void sig_clientCountChanged(int count);
 
 private:
-    void onNewConnection();
-    void onDisconnected(QWebSocket *socket);
-    void onTextMessage(QWebSocket *socket, const QString &frame);
-
-private:
-    NODISCARD Client *findClient(QWebSocket *socket);
+    NODISCARD Client *findClient(FrontendPeer *socket);
     /// Keeps `msg` for replay as its package's policy says, and sends it to every frontend that
     /// subscribes to it.
     void publish(const GmcpMessage &msg);

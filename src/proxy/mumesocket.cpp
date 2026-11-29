@@ -37,8 +37,6 @@ bool supportsSsl()
 
 } // namespace
 
-MumeSocketOutputs::~MumeSocketOutputs() = default;
-
 MumeFallbackSocket::MumeFallbackSocket(QObject *parent, MumeSocketOutputs &outputs)
     : QObject(parent)
     , m_timer{this}

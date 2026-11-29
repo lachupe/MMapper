@@ -16,6 +16,15 @@ message(STATUS "MMapper version ${MMAPPER_VERSION} (${CMAKE_BUILD_TYPE} distribu
 
 # Options
 option(WITH_ZLIB "Use zlib for MCCP, the compressed connection to MUME" ON)
+# The core library (mumecore) needs Qt Core only; the standalone mmapper-core program around it
+# needs Qt Network, and Qt WebSockets and OpenSSL for its options below. OFF builds the library
+# (and its tests) alone, as a program that embeds the core (mume3d's GDExtension) does.
+option(WITH_STANDALONE "Build the standalone mmapper-core program (Qt Network)" ON)
+if(NOT WITH_STANDALONE)
+    set(WITH_OPENSSL OFF CACHE BOOL "Use OpenSSL for TLS encryption" FORCE)
+    set(WITH_WEBSOCKET OFF CACHE BOOL "Allow connecting to MUME over WebSockets" FORCE)
+    set(WITH_FRONTEND OFF CACHE BOOL "Expose the MMapper frontend protocol over a local WebSocket" FORCE)
+endif()
 if(NOT APPLE AND NOT WIN32)
     option(WITH_OPENSSL "Use OpenSSL for TLS encryption" ON)
 endif()
@@ -51,7 +60,13 @@ else()
     add_compile_definitions(MMAPPER_PACKAGE_TYPE="${PACKAGE_TYPE_NORMALIZED}")
 endif()
 
-set(MMAPPER_QT_COMPONENTS Core Network Test)
+set(MMAPPER_QT_COMPONENTS Core)
+if(WITH_STANDALONE)
+    list(APPEND MMAPPER_QT_COMPONENTS Network)
+endif()
+if(WITH_TESTS)
+    list(APPEND MMAPPER_QT_COMPONENTS Test)
+endif()
 if(WITH_WEBSOCKET OR WITH_FRONTEND)
     list(APPEND MMAPPER_QT_COMPONENTS WebSockets)
 endif()

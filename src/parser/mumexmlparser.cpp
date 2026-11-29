@@ -8,6 +8,7 @@
 #include "../configuration/configuration.h"
 #include "../global/AnsiOstream.h"
 #include "../global/Consts.h"
+#include "../global/CoreTimer.h"
 #include "../global/PrintUtils.h"
 #include "../global/TextUtils.h"
 #include "../global/entities.h"
@@ -34,7 +35,6 @@
 #include <QByteArray>
 #include <QDateTime>
 #include <QString>
-#include <QTimer>
 
 using namespace char_consts;
 
@@ -78,9 +78,9 @@ MumeXmlParser::MumeXmlParser(MumeClock &mc,
     // password, are not reported here.
     m_observer.sig2_sentToMudString.connect(m_lifetime,
                                             [this](const QString &line) { receiveSent(line); });
-    auto *timer = new QTimer(this);
+    auto *timer = new CoreTimer(this);
     timer->setInterval(1000);
-    connect(timer, &QTimer::timeout, this, [this]() {
+    connect(timer, &CoreTimer::timeout, this, [this]() {
         for (const auto &command : m_itemCommands.expire(QDateTime::currentMSecsSinceEpoch())) {
             m_observer.observeItemCommand(command);
         }

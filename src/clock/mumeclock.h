@@ -3,6 +3,7 @@
 // Copyright (C) 2019 The MMapper Authors
 // Author: Nils Schimmelmann <nschimme@gmail.com> (Jahara)
 
+#include "../global/CoreTimer.h"
 #include "../global/Signal2.h"
 #include "../global/macros.h"
 #include "../observer/gameobserver.h"
@@ -77,7 +78,7 @@ private:
 
 private:
     Signal2Lifetime m_lifetime;
-    QTimer m_timer;
+    CoreTimer m_timer;
     GameObserver &m_observer;
     int64_t m_lastSyncEpoch = 0;
     int64_t m_mumeStartEpoch = 0;

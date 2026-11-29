@@ -371,9 +371,13 @@ void TestLogRules::hpDropTest()
     log.receivePrompt();
     QCOMPARE(payloadOf(sent.back())["priority"].toInt(), 2);
     QVERIFY(payloadOf(sent.back())["rule"].isNull());
-    // The window also closes by itself.
+    // The window also closes by itself, on the core's clock (CoreTimer).
+    core_timers::advanceTo(core_timers::now());
     log.receiveFacts(facts);
-    QTRY_COMPARE_WITH_TIMEOUT(sent.size(), size_t{3}, 2000);
+    core_timers::advanceTo(core_timers::now() + 200);
+    QCOMPARE(sent.size(), size_t{2});
+    core_timers::advanceTo(core_timers::now() + 100);
+    QCOMPARE(sent.size(), size_t{3});
 }
 
 void TestLogRules::errorCodesTest()

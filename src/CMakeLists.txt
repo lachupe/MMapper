@@ -1,5 +1,10 @@
+# The core library (mumecore): Qt Core and zlib only, no I/O of its own. The standalone program's
+# network (Qt Network, Qt WebSockets, OpenSSL) is in mmapper_standalone_SRCS below.
 set(mmapper_SRCS
-    main.cpp
+    core/HostMudSocket.cpp
+    core/HostMudSocket.h
+    core/MumeCore.cpp
+    core/MumeCore.h
     clock/mumeclock.cpp
     clock/mumeclock.h
     clock/mumemoment.cpp
@@ -26,6 +31,8 @@ set(mmapper_SRCS
     global/ConfigConsts-Computed.h
     global/ConfigConsts.h
     global/ConfigEnums.h
+    global/CoreTimer.cpp
+    global/CoreTimer.h
     global/Consts.cpp
     global/Consts.h
     global/EnumIndexedArray.cpp
@@ -184,12 +191,12 @@ set(mmapper_SRCS
     proxy/GmcpModule.h
     proxy/GmcpUtils.cpp
     proxy/GmcpUtils.h
+    proxy/MudSocket.cpp
+    proxy/MudSocket.h
     proxy/MudTelnet.cpp
     proxy/MudTelnet.h
     proxy/PromptNewlines.h
     proxy/TaggedBytes.h
-    proxy/TcpSocket.cpp
-    proxy/TcpSocket.h
     proxy/TextCodec.cpp
     proxy/TextCodec.h
     proxy/UserTelnet.cpp
@@ -198,16 +205,15 @@ set(mmapper_SRCS
     proxy/VirtualSocket.h
     proxy/connectionlistener.cpp
     proxy/connectionlistener.h
-    proxy/mumesocket.cpp
-    proxy/mumesocket.h
     proxy/proxy.cpp
     proxy/proxy.h
     proxy/telnetfilter.cpp
     proxy/telnetfilter.h
 )
 
-if(WITH_FRONTEND)
-    list(APPEND mmapper_SRCS
+# The frontend protocol is the core's output: always in the library. WITH_FRONTEND is the
+# standalone program's WebSocket for it.
+list(APPEND mmapper_SRCS
         frontend/CommandRunner.cpp
         frontend/CommandRunner.h
         frontend/FrontendJson.h
@@ -220,6 +226,7 @@ if(WITH_FRONTEND)
         frontend/FrontendMessagesSession.cpp
         frontend/FrontendMessagesTime.cpp
         frontend/FrontendMessagesXml.cpp
+        frontend/FrontendPeer.h
         frontend/FrontendPublishers.cpp
         frontend/FrontendReplayCache.cpp
         frontend/FrontendReplayCache.h
@@ -241,6 +248,24 @@ if(WITH_FRONTEND)
         frontend/TradeMessages.h
         frontend/ViewerClaim.cpp
         frontend/ViewerClaim.h
+)
+
+# The standalone mmapper-core: the network around the library.
+set(mmapper_standalone_SRCS
+    main.cpp
+    proxy/TcpSocket.cpp
+    proxy/TcpSocket.h
+    proxy/mumesocket.cpp
+    proxy/mumesocket.h
+    standalone/NetworkMudSocket.cpp
+    standalone/NetworkMudSocket.h
+    standalone/ProxyPortServer.cpp
+    standalone/ProxyPortServer.h
+)
+if(WITH_FRONTEND)
+    list(APPEND mmapper_standalone_SRCS
+        standalone/FrontendWebSocketServer.cpp
+        standalone/FrontendWebSocketServer.h
     )
 endif()
 
@@ -261,7 +286,7 @@ if(CHECK_ODR)
     file(GLOB_RECURSE mmapper_HDRS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} *.h)
     list(SORT mmapper_HDRS)
     if(NOT WITH_FRONTEND)
-        list(FILTER mmapper_HDRS EXCLUDE REGEX "^frontend/")
+        list(FILTER mmapper_HDRS EXCLUDE REGEX "^standalone/FrontendWebSocketServer")
     endif()
     file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/odr.cpp "// This generated file exists to help detect ODR violations.\n"
         "// It will catch duplicate class names in header files,\n"
@@ -269,7 +294,8 @@ if(CHECK_ODR)
     foreach(header_path ${mmapper_HDRS})
         file(APPEND ${CMAKE_CURRENT_BINARY_DIR}/odr.cpp "#include \"${header_path}\"\n")
     endforeach()
-    list(APPEND mmapper_SRCS "${CMAKE_CURRENT_BINARY_DIR}/odr.cpp")
+    # In the program, which sees every header, network ones too.
+    list(APPEND mmapper_standalone_SRCS "${CMAKE_CURRENT_BINARY_DIR}/odr.cpp")
 endif()
 
 # The value types and helpers the tests link against: global/ and the few map/ enums left.
@@ -283,26 +309,40 @@ list(FILTER mmapper_SRCS EXCLUDE REGEX "^global/")
 add_library(mm_global STATIC ${mmapper_global_SRCS})
 add_library(mm_map STATIC ${mmapper_map_SRCS})
 
-add_executable(mmapper-core ${mmapper_SRCS} ${mmapper_QRC})
+# Static: it is linked into one shared object (the game's GDExtension) or one program, so there
+# is no second library to ship and find at run time; its symbols carry no export annotations.
+add_library(mumecore STATIC ${mmapper_SRCS} ${mmapper_QRC})
+# `#include "core/MumeCore.h"` for whoever links it.
+target_include_directories(mumecore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 set(mm_libs mm_map mm_global)
 
-target_link_libraries(mmapper-core PUBLIC
+target_link_libraries(mumecore PUBLIC
     Qt6::Core
-    Qt6::Network
     # note: link order matters on some platforms. include ${mm_libs} twice if you have a link failure.
     ${mm_libs}
     ${CMAKE_THREAD_LIBS_INIT}
     coverage_config
 )
 
-foreach(target mmapper-core mm_global mm_map)
+if(WITH_STANDALONE)
+    add_executable(mmapper-core ${mmapper_standalone_SRCS})
+    target_link_libraries(mmapper-core PUBLIC mumecore Qt6::Core Qt6::Network ${mm_libs})
+endif()
+
+set(mm_targets mumecore mm_global mm_map)
+if(WITH_STANDALONE)
+    list(APPEND mm_targets mmapper-core)
+endif()
+foreach(target ${mm_targets})
     set_target_properties(
       ${target} PROPERTIES
       CXX_STANDARD 20
       CXX_STANDARD_REQUIRED ON
       CXX_EXTENSIONS OFF
       COMPILE_FLAGS "${WARNING_FLAGS}"
+      # The library may go into a shared object (a GDExtension).
+      POSITION_INDEPENDENT_CODE ON
     )
     target_include_directories(${target} SYSTEM PUBLIC ${GLM_INCLUDE_DIR} ${IMMER_INCLUDE_DIR})
     if(NOT GLM_FOUND)
@@ -314,19 +354,23 @@ foreach(target mmapper-core mm_global mm_map)
 endforeach()
 target_link_libraries(mm_global PUBLIC Qt6::Core coverage_config)
 target_link_libraries(mm_map PUBLIC mm_global Qt6::Core coverage_config)
-add_dependencies(mmapper-core mm_global mm_map)
+add_dependencies(mumecore mm_global mm_map)
 add_dependencies(mm_map mm_global)
+
+if(WITH_ZLIB)
+    target_include_directories(mumecore SYSTEM PUBLIC ${ZLIB_INCLUDE_DIRS})
+    target_link_libraries(mumecore PUBLIC ${ZLIB_LIBRARIES})
+    if(NOT ZLIB_FOUND)
+        add_dependencies(mumecore zlib)
+    endif()
+endif()
+
+if(NOT WITH_STANDALONE)
+    return()
+endif()
 
 if(WIN32)
     target_link_libraries(mmapper-core PRIVATE ws2_32)
-endif()
-
-if(WITH_ZLIB)
-    target_include_directories(mmapper-core SYSTEM PUBLIC ${ZLIB_INCLUDE_DIRS})
-    target_link_libraries(mmapper-core PUBLIC ${ZLIB_LIBRARIES})
-    if(NOT ZLIB_FOUND)
-        add_dependencies(mmapper-core zlib)
-    endif()
 endif()
 
 if(WITH_OPENSSL)

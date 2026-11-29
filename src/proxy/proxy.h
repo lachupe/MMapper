@@ -21,7 +21,6 @@
 #include <QObject>
 #include <QScopedPointer>
 #include <QString>
-#include <QTcpSocket>
 #include <QtCore>
 #include <QtGlobal>
 
@@ -32,7 +31,7 @@ class MpiFilter;
 class MpiFilterToMud;
 class MudTelnet;
 class MumeClock;
-class MumeFallbackSocket;
+class MudSocket;
 class MumeXmlParser;
 class TelnetLineFilter;
 class UserTelnet;
@@ -108,7 +107,7 @@ private:
     public: // from mud: Sock -> Telnet -> LineFilter -> Mpi -> Parser
         struct NODISCARD Mud final
         {
-            std::unique_ptr<MumeFallbackSocket> mudSocket;
+            std::unique_ptr<MudSocket> mudSocket;
             std::unique_ptr<MudTelnet> mudTelnet;
             std::unique_ptr<TelnetLineFilter> mudTelnetFilter;
             std::unique_ptr<MpiFilter> mpiFilterFromMud;
@@ -237,7 +236,7 @@ private:
     NODISCARD GameObserver &getGameObserver() { return m_gameObserver; }
     NODISCARD MumeClock &getMumeClock() { return m_mumeClock; }
 
-    NODISCARD MumeFallbackSocket &getMudSocket() { return deref(getPipeline().mud.mudSocket); }
+    NODISCARD MudSocket &getMudSocket() { return deref(getPipeline().mud.mudSocket); }
     NODISCARD MudTelnet &getMudTelnet() { return deref(getPipeline().mud.mudTelnet); }
     NODISCARD TelnetLineFilter &getMudTelnetFilter()
     {
