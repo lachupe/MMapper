@@ -17,8 +17,8 @@ class ConnectionListener;
 /// MMapper accepts exactly one downstream client, and the built-in client is not special:
 /// it joins through a VirtualSocket pair, and so does this. The frontend therefore becomes
 /// an ordinary session peer, and input travels the same path as input from the built-in
-/// client -- through UserTelnet and the line filter into AbstractParser -- so mapper
-/// commands, movement tracking and logging all behave exactly as they do today.
+/// client -- through UserTelnet and the line filter into AbstractParser -- so
+/// movement tracking and logging all behave exactly as they do today.
 ///
 /// Only the input direction is used. Downstream text and GMCP already reach frontends
 /// through GameObserver, which sees every session regardless of who owns it, so this class

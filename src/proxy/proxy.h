@@ -12,7 +12,6 @@
 #include "../observer/gameobserver.h"
 #include "../parser/SendToUserSourceEnum.h"
 #include "GmcpMessage.h"
-#include "ProxyParserApi.h"
 #include "TaggedBytes.h"
 
 #include <memory>
@@ -36,7 +35,6 @@ class MumeClock;
 class MumeFallbackSocket;
 class MumeXmlParser;
 class PasswordConfig;
-class ProxyMudConnectionApi;
 class TelnetLineFilter;
 class UserTelnet;
 
@@ -88,7 +86,6 @@ private:
         Outputs outputs;
         struct NODISCARD Apis final
         {
-            std::unique_ptr<ProxyMudConnectionApi> proxyMudConnection;
             std::optional<Signal2Lifetime> sendToUserLifetime;
         };
         Apis apis;
@@ -182,10 +179,8 @@ private:
     void mudTerminatedConnection();
 
 private:
-    friend ProxyMudConnectionApi;
     NODISCARD bool isConnected() const;
     void connectToMud();
-    void disconnectFromMud();
 
 private:
     void sendToMud(const QString &s);
@@ -234,7 +229,6 @@ private:
     void sendWarningToUser(const AnsiWarningMessage &warning);
     void sendErrorToUser(std::string_view msg);
     void sendStatusToUser(std::string_view msg);
-    void sendSyntaxHintToUser(std::string_view before, std::string_view cmd, std::string_view after);
 
 private:
     void onSendToMudSocket(const TelnetIacBytes &);

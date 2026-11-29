@@ -196,7 +196,7 @@ void TestExitLooks::otherCommandsTest()
 
 void TestExitLooks::severalLooksTest()
 {
-    // `_lookexits`, or an alias: the looks go out together and are answered in order.
+    // An alias: the looks go out together and are answered in order.
     ExitLookTracker tracker;
     tracker.receiveRoom(42);
     tracker.receiveCommand("look north");

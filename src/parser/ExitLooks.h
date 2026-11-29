@@ -18,8 +18,7 @@
 /// (MMapper.Room.Look).
 ///
 /// mume3d's room reading wants what MUME says along each exit, which the map does not keep. The
-/// player sends the looks -- typed, from an alias, or with `_lookexits`, which sends one for each
-/// exit Room.Info listed -- from any client; MMapper sees every line on its way to MUME and every
+/// player sends the looks -- typed, or from an alias -- from any client; MMapper sees every line on its way to MUME and every
 /// line back, so it pairs them here and a frontend, driving or observing, only records them.
 ///
 /// PAIRING. MUME answers the lines it is sent in order, each answer ending with a prompt. So the

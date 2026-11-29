@@ -618,7 +618,6 @@ void Proxy::allocParser()
     };
 
     auto &pipe = getPipeline();
-    auto &conn = pipe.apis.proxyMudConnection = std::make_unique<ProxyMudConnectionApi>(*this);
     auto &out = pipe.outputs.parserXmlOutputs = std::make_unique<LocalParserOutputs>(*this);
 
     auto &parserCommon = pipe.common.parserCommonData;
@@ -630,7 +629,6 @@ void Proxy::allocParser()
                                                          deref(out),
                                                          deref(parserCommon));
     pipe.user.userParser = std::make_unique<AbstractParser>(m_mumeClock,
-                                                            deref(conn),
                                                             this,
                                                             deref(out),
                                                             deref(parserCommon));
@@ -752,7 +750,6 @@ void Proxy::init()
 
     log("Connection to client established ...");
     sendWelcomeToUser();
-    sendSyntaxHintToUser("Type", "help", "for help.");
 
     connectToMud();
 }
@@ -791,8 +788,6 @@ void Proxy::onMudError(const QString &errorStr)
     sendErrorToUser(mmqt::toStdStringUtf8(errorStr));
 
     if (!getConfig().connection.proxyConnectionStatus) {
-        sendNewlineToUser();
-        sendSyntaxHintToUser("You can type", "connect", "to reconnect again.");
         sendPromptToUser();
         m_serverState = ServerStateEnum::Offline;
     } else {
@@ -825,8 +820,6 @@ void Proxy::mudTerminatedConnection()
     sendStatusToUser("MUME closed the connection.");
 
     if (!getConfig().connection.proxyConnectionStatus) {
-        sendNewlineToUser();
-        sendSyntaxHintToUser("You can type", "connect", "to reconnect again.");
         sendPromptToUser();
     } else {
         // Terminate connection
@@ -850,7 +843,6 @@ void Proxy::onSendToMudSocket(const TelnetIacBytes &bytes)
     auto &mudSocket = getMudSocket();
     if (!mudSocket.isConnectedOrConnecting()) {
         sendStatusToUser("MMapper is not connected to MUME.");
-        sendSyntaxHintToUser("You can type", "connect", "to play.");
         sendPromptToUser();
         return;
     }
@@ -887,43 +879,6 @@ void Proxy::connectToMud()
         getMudSocket().connectToHost();
         break;
     }
-    }
-}
-
-void Proxy::disconnectFromMud()
-{
-    getUserTelnet().onRelayEchoMode(true);
-
-    switch (m_serverState) {
-    case ServerStateEnum::Connecting:
-        // REVISIT: Can't we force it to abandon a connection attempt?
-        // (The user may not want to wait for the timeout.)
-        sendErrorToUser("You're still connecting.");
-        break;
-
-    case ServerStateEnum::Offline:
-        m_serverState = ServerStateEnum::Initialized;
-        sendStatusToUser("You disconnect your simulated link.");
-        break;
-
-    case ServerStateEnum::Connected: {
-        sendStatusToUser("Disconnecting...");
-        m_serverState = ServerStateEnum::Disconnecting;
-        getMudSocket().disconnectFromHost();
-        sendStatusToUser("Disconnected.");
-        m_serverState = ServerStateEnum::Disconnected;
-        break;
-    }
-
-    case ServerStateEnum::Disconnecting:
-        sendErrorToUser("You're still disconnecting.");
-        break;
-
-    case ServerStateEnum::Initialized:
-    case ServerStateEnum::Disconnected:
-    case ServerStateEnum::Error:
-        sendErrorToUser("You're not connected.");
-        break;
     }
 }
 
@@ -984,26 +939,6 @@ void Proxy::sendStatusToUser(const std::string_view msg)
         aos.writeWithColor(color, ": ");
     }
     aos.writeWithColor(color, msg);
-    aos.write("\n");
-}
-
-void Proxy::sendSyntaxHintToUser(const std::string_view before,
-                                 const std::string_view cmd,
-                                 const std::string_view after)
-{
-    const auto color = whiteOnCyan;
-    const auto bold = color.withBold();
-    auto aos = getSendToUserAnsiOstream();
-    if (g_prefixMessagesToUser) {
-        aos.writeWithColor(bold, "Hint");
-        aos.writeWithColor(color, ": ");
-    }
-    aos.writeWithColor(color, before);
-    aos.writeWithColor(color, " ");
-    aos.writeWithColor(bold, getConfig().parser.prefixChar);
-    aos.writeWithColor(bold, cmd);
-    aos.writeWithColor(color, " ");
-    aos.writeWithColor(color, after);
     aos.write("\n");
 }
 

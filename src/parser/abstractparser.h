@@ -12,12 +12,9 @@
 #include "../map/CommandId.h"
 #include "../map/PromptFlags.h"
 #include "../map/mmapper2room.h"
-#include "../proxy/ProxyParserApi.h"
 #include "../proxy/telnetfilter.h"
-#include "AbstractParser-Utils.h"
 #include "Action.h"
 #include "CommandQueue.h"
-#include "DoorAction.h"
 #include "RoomPosition.h"
 #include "SendToUserSourceEnum.h"
 
@@ -166,39 +163,15 @@ public:
     void onReset();
 };
 
-/// The player's input on its way to MUME: MMapper's own commands (the command prefix, "_" by
-/// default) are answered here, and the movement commands are counted for the parser.
+/// The player's input on its way to MUME: every line goes to MUME as it is, and the movement
+/// commands are counted for the parser.
 // TODO: rename this to UserInputParser
 class NODISCARD_QOBJECT AbstractParser final : public ParserCommon
 {
     Q_OBJECT
 
-private:
-    ProxyMudConnectionApi &m_proxyMudConnection;
-
-public:
-    using HelpCallback = std::function<void(const std::string &name)>;
-    using ParserCallback
-        = std::function<bool(const std::vector<StringView> &matched, StringView args)>;
-    struct NODISCARD ParserRecord final
-    {
-        std::string fullCommand;
-        ParserCallback callback;
-        HelpCallback help;
-    };
-    using ParserRecordMap = std::map<std::string, ParserRecord>;
-
-private:
-    ParserRecordMap m_specialCommandMap;
-    NODISCARD static char getPrefixChar()
-    {
-        static const char &g_prefixChar = getConfig().parser.prefixChar;
-        return g_prefixChar;
-    }
-
 public:
     explicit AbstractParser(MumeClock &,
-                            ProxyMudConnectionApi &,
                             QObject *parent,
                             AbstractParserOutputs &outputs,
                             ParserCommonData &commonData);
@@ -206,62 +179,12 @@ public:
 
     void doMove(CommandEnum cmd);
 
-protected:
-    // command handling
-    void performDoorCommand(ExitDirEnum direction, DoorActionEnum action);
-
-public:
-    NODISCARD bool parseUserCommands(const QString &command);
-
 private:
-    void parseSpecialCommand(StringView);
     NODISCARD bool parseSimpleCommand(const QString &str);
-
-    void showDoorCommandHelp();
-    void showMumeTime();
-    /// `_lookexits`: one `look <side>` for each exit of MUME's last Room.Info, hidden ones left
-    /// out; sent at once, on the player's command only. See ExitLookTracker.
-    void doLookExits();
-    void showHelp();
-    void showCommandPrefix();
-    void showHelpCommands(bool showAbbreviations);
-
-    void showHeader(const QString &s);
-
-    NODISCARD ExitDirEnum tryGetDir(StringView &words);
-
-    void parseSetCommand(StringView view);
-
-    NODISCARD bool setCommandPrefix(char prefix);
-
-    void doConnectToHost();
-    void doDisconnectFromHost();
-
-    void initSpecialCommandMap();
-    void addSpecialCommand(const char *s,
-                           int minLen,
-                           const ParserCallback &callback,
-                           const HelpCallback &help);
-    NODISCARD bool evalSpecialCommandMap(StringView args);
-
-    void parseHelp(StringView words);
-
-    NODISCARD bool parseDoorAction(DoorActionEnum dat, StringView words);
-
-public:
-    friend AbstractParser &operator<<(AbstractParser &self, const std::string_view s)
-    {
-        self.sendToUser(SendToUserSourceEnum::FromMMapper, s);
-        return self;
-    }
-    inline void sendOkToUser() { send_ok(*this); }
 
 private:
     void sendToMud(const QByteArray &msg) = delete;
     void sendToMud(const QString &msg) { m_outputs.onSendToMud(msg); }
-
-private:
-    void executeMudCommand(const QString &command);
 
 public slots:
     void slot_parseNewUserInput(const TelnetData &);

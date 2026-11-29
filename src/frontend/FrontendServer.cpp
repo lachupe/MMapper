@@ -382,7 +382,7 @@ void FrontendServer::handleInput(Client &client, const GmcpMessage &msg)
                                             "MMapper.Input.Command needs a 'text' string"));
         return;
     }
-    // Routed through the normal downstream path, so mapper commands, movement tracking and
+    // Routed through the normal downstream path, so movement tracking and
     // logging see it exactly as they see input from the built-in client. The text itself is
     // never logged here: it may be a password.
     //

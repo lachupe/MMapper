@@ -123,9 +123,6 @@ set(mmapper_SRCS
     parser/Abbrev.h
     parser/AbstractParser-Actions.cpp
     parser/AbstractParser-Commands.cpp
-    parser/AbstractParser-Commands.h
-    parser/AbstractParser-Utils.cpp
-    parser/AbstractParser-Utils.h
     parser/AccountLines.cpp
     parser/AccountLines.h
     parser/Action.cpp
@@ -152,8 +149,6 @@ set(mmapper_SRCS
     parser/CommandQueue.h
     parser/ContainerLines.cpp
     parser/ContainerLines.h
-    parser/DoorAction.cpp
-    parser/DoorAction.h
     parser/ExitLooks.cpp
     parser/ExitLooks.h
     parser/GameStateLines.cpp
@@ -204,8 +199,6 @@ set(mmapper_SRCS
     proxy/MudTelnet.cpp
     proxy/MudTelnet.h
     proxy/PromptNewlines.h
-    proxy/ProxyParserApi.cpp
-    proxy/ProxyParserApi.h
     proxy/TaggedBytes.h
     proxy/TcpSocket.cpp
     proxy/TcpSocket.h
