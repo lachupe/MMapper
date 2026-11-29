@@ -57,8 +57,7 @@ NODISCARD std::optional<uint16_t> parsePort(const QString &text)
 NODISCARD bool applyCommandLine(const QCommandLineParser &parser,
                                 const QCommandLineOption &host,
                                 const QCommandLineOption &port,
-                                const QCommandLineOption &tls,
-                                const QCommandLineOption &noTls,
+                                const QCommandLineOption &allowInsecure,
                                 const QCommandLineOption &proxyPort,
                                 const QCommandLineOption &listenAny,
                                 const QCommandLineOption &frontendPort,
@@ -86,10 +85,7 @@ NODISCARD bool applyCommandLine(const QCommandLineParser &parser,
     if (!readPort(port, connection.remotePort) || !readPort(proxyPort, connection.localPort)) {
         return false;
     }
-    if (parser.isSet(tls)) {
-        connection.tlsEncryption = true;
-    }
-    if (parser.isSet(noTls)) {
+    if (parser.isSet(allowInsecure)) {
         connection.tlsEncryption = false;
     }
     if (parser.isSet(listenAny)) {
@@ -112,6 +108,11 @@ NODISCARD bool applyCommandLine(const QCommandLineParser &parser,
 int main(int argc, char **argv)
 {
     setEnteredMain();
+    // A backend's log is its standard error, also when that is a pipe or a file (Qt would send
+    // it to the system journal then).
+    if (!qEnvironmentVariableIsSet("QT_FORCE_STDERR_LOGGING")) {
+        qputenv("QT_FORCE_STDERR_LOGGING", "1");
+    }
     if constexpr (IS_DEBUG_BUILD) {
         // see http://doc.qt.io/qt-5/qtglobal.html#qSetMessagePattern
         // also allows environment variable QT_MESSAGE_PATTERN
@@ -134,8 +135,10 @@ int main(int argc, char **argv)
     const QCommandLineOption port{"mume-port",
                                   "MUME's port (settings: Connection/Remote port number).",
                                   "port"};
-    const QCommandLineOption tls{"tls", "Connect to MUME with TLS (settings: TLS encryption)."};
-    const QCommandLineOption noTls{"no-tls", "Connect to MUME without TLS."};
+    const QCommandLineOption allowInsecure{"allow-insecure",
+                                           "Allow a plain-text connection when no encrypted one "
+                                           "can be made (settings: TLS encryption off). TLS is "
+                                           "always tried first."};
     const QCommandLineOption proxyPort{"proxy-port",
                                        "The local telnet proxy port (settings: Local port number).",
                                        "port"};
@@ -148,13 +151,13 @@ int main(int argc, char **argv)
                                           "port"};
     const QCommandLineOption noFrontend{"no-frontend", "Turns the frontend WebSocket off."};
     for (const auto *option :
-         {&host, &port, &tls, &noTls, &proxyPort, &listenAny, &frontendPort, &noFrontend}) {
+         {&host, &port, &allowInsecure, &proxyPort, &listenAny, &frontendPort, &noFrontend}) {
         parser.addOption(*option);
     }
     parser.process(app);
 
     if (!applyCommandLine(
-            parser, host, port, tls, noTls, proxyPort, listenAny, frontendPort, noFrontend)) {
+            parser, host, port, allowInsecure, proxyPort, listenAny, frontendPort, noFrontend)) {
         return 2;
     }
 
@@ -163,7 +166,7 @@ int main(int argc, char **argv)
 
     const auto &connection = getConfig().connection;
     qInfo().noquote() << "[core] MUME" << connection.remoteServerName << connection.remotePort
-                      << (connection.tlsEncryption ? "(TLS)" : "(no TLS)");
+                      << (connection.tlsEncryption ? "(encrypted only)" : "(plain text allowed)");
 
     GameObserver observer;
     MumeClock clock{getConfig().mumeClock.startEpoch, observer, nullptr};

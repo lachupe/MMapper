@@ -351,7 +351,7 @@ void MumeXmlParser::parse(const TelnetData &data, const bool isGoAhead)
         QString tempStr = m_lineToUser;
         tempStr = normalizeStringCopy(tempStr.trimmed());
         // The side of the oldest move MUME has not answered yet, which is the move a refusal
-        // on this line is about. Taken before the path machine's own actions drop that move.
+        // on this line is about. Taken before the parser's own actions drop that move.
         QString moveDir;
         if (const CommandQueue &queue = getQueue();
             !queue.isEmpty() && isDirectionNESWUD(queue.head())) {
