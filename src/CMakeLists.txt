@@ -1,7 +1,5 @@
 set(mmapper_SRCS
     main.cpp
-    clock/ClockStrings.cpp
-    clock/ClockStrings.h
     clock/mumeclock.cpp
     clock/mumeclock.h
     clock/mumemoment.cpp
@@ -57,13 +55,9 @@ set(mmapper_SRCS
     global/Signal2.h
     global/StringView.cpp
     global/StringView.h
-    global/TabUtils.cpp
-    global/TabUtils.h
     global/TaggedInt.h
     global/TaggedString.cpp
     global/TaggedString.h
-    global/TextBuffer.cpp
-    global/TextBuffer.h
     global/TextUtils.cpp
     global/TextUtils.h
     global/Version.h
@@ -88,8 +82,6 @@ set(mmapper_SRCS
     global/mm_source_location.h
     global/parserutils.cpp
     global/parserutils.h
-    global/progresscounter.cpp
-    global/progresscounter.h
     global/string_view_utils.cpp
     global/string_view_utils.h
     global/tests.cpp

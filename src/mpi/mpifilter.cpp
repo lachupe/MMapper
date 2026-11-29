@@ -56,13 +56,6 @@ void MpiFilterToMud::cancelRemoteEdit(const RemoteSessionId id)
     sendRemoteEditMessage(GmcpMessageTypeEnum::MUME_CLIENT_CANCEL_EDIT, id);
 }
 
-void MpiFilterToMud::saveRemoteEdit(const RemoteSessionId id, const Latin1Bytes &content)
-{
-    auto payload = content.getQByteArray();
-    QString text = QString::fromLatin1(payload);
-    sendRemoteEditMessage(GmcpMessageTypeEnum::MUME_CLIENT_WRITE, id, text);
-}
-
 void MpiFilterToMud::submitGmcp(const GmcpMessage &gmcpMessage)
 {
     virt_submitGmcp(gmcpMessage);

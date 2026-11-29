@@ -114,8 +114,6 @@ target_link_libraries(mm_parser_lines
 
 # Clock
 set(clock_SRCS
-    ../src/clock/ClockStrings.cpp
-    ../src/clock/ClockStrings.h
     ../src/clock/mumeclock.cpp
     ../src/clock/mumeclock.h
     ../src/clock/mumemoment.cpp

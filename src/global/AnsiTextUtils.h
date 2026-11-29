@@ -6,7 +6,6 @@
 #include "Color.h"
 #include "Consts.h"
 #include "Flags.h"
-#include "TextBuffer.h"
 #include "macros.h"
 #include "utils.h"
 
@@ -1110,21 +1109,6 @@ NODISCARD extern bool isValidAnsiColor(const QString &ansi);
 
 NODISCARD extern bool isAnsiEraseLine(QStringView ansi);
 NODISCARD extern bool isAnsiEraseLine(const QString &ansi);
-
-/**
- * NOTE:
- * 1. Code will assert() if the text does not contain any ansi strings.
- * 2. Input is assumed to start with reset ansi (ESC[0m).
- * 3. All ansi codes will be normalized (e.g. ESC[1mESC[32m -> ESC[1;32m).
- * 4. Ansi will be explicitly reset before every newline, and it will
- *    be restored at the start of the next line.
- * 5. The function assumes it's the entire document, and it always resets
- *    the ansi color at the end, even if there's no newline. Therefore,
- *    the function doesn't return a "current" ansi color.
- * 6. Assumes UNIX-style newlines (LF only, not CRLF).
- */
-NODISCARD TextBuffer normalizeAnsi(AnsiSupportFlags supportFlags, QStringView old);
-NODISCARD TextBuffer normalizeAnsi(AnsiSupportFlags supportFlags, const QString &str);
 
 } // namespace mmqt
 

@@ -47,11 +47,6 @@ public:
         : m_outputs{outputs}
     {}
 
-private:
-    void parseMessage(char command, const RawBytes &buffer);
-    void parseEditMessage(const RawBytes &buffer);
-    void parseViewMessage(const RawBytes &buffer);
-
 public:
     void receiveMpiView(const QString &title, const QString body);
     void receiveMpiEdit(const RemoteSessionId id, const QString &title, const QString body);
@@ -66,7 +61,6 @@ public:
 
 public:
     void cancelRemoteEdit(const RemoteSessionId id);
-    void saveRemoteEdit(const RemoteSessionId id, const Latin1Bytes &content);
 
 private:
     void sendRemoteEditMessage(GmcpMessageTypeEnum type,
