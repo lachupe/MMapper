@@ -21,7 +21,6 @@ private Q_SLOTS:
     static void charsetTest();
     static void charUtilsTest();
     static void colorTest();
-    static void emojiTest();
     static void entitiesTest();
     static void flagsTest();
     static void hideQDebugTest();

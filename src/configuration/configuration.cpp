@@ -172,8 +172,6 @@ ConstString KEY_ACCOUNT_NAME = "account name";
 ConstString KEY_ACCOUNT_PASSWORD = "account password";
 ConstString KEY_CHARACTER_ENCODING = "Character encoding";
 ConstString KEY_COMMAND_PREFIX_CHAR = "Command prefix character";
-ConstString KEY_EMOJI_ENCODE = "encode emoji";
-ConstString KEY_EMOJI_DECODE = "decode emoji";
 ConstString KEY_PROXY_LOCAL_PORT = "Local port number";
 ConstString KEY_MUME_START_EPOCH = "Mume start epoch";
 ConstString KEY_PROXY_CONNECTION_STATUS = "Proxy connection status";
@@ -330,8 +328,6 @@ void Configuration::ParserSettings::read(const QSettings &conf)
 {
     prefixChar = mmqt::toLatin1(
         conf.value(KEY_COMMAND_PREFIX_CHAR, QChar::fromLatin1(char_consts::C_UNDERSCORE)).toChar());
-    encodeEmoji = conf.value(KEY_EMOJI_ENCODE, true).toBool();
-    decodeEmoji = conf.value(KEY_EMOJI_DECODE, true).toBool();
 }
 
 void Configuration::MumeClockSettings::read(const QSettings &conf)
@@ -350,8 +346,6 @@ void Configuration::AccountSettings::write(QSettings &conf) const
 void Configuration::ParserSettings::write(QSettings &conf) const
 {
     conf.setValue(KEY_COMMAND_PREFIX_CHAR, QChar::fromLatin1(prefixChar));
-    conf.setValue(KEY_EMOJI_ENCODE, encodeEmoji);
-    conf.setValue(KEY_EMOJI_DECODE, decodeEmoji);
 }
 
 void Configuration::MumeClockSettings::write(QSettings &conf) const

@@ -78,8 +78,6 @@ set(mmapper_SRCS
     global/bits.h
     global/concepts.cpp
     global/concepts.h
-    global/emojis.cpp
-    global/emojis.h
     global/entities.cpp
     global/entities.h
     global/enums.h

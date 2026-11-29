@@ -10,7 +10,6 @@
 #include "../global/Consts.h"
 #include "../global/LineUtils.h"
 #include "../global/TextUtils.h"
-#include "../global/emojis.h"
 
 #include <ostream>
 #include <sstream>
@@ -48,19 +47,11 @@ static void normalizeForUser(std::ostream &os, const bool goAhead, const std::st
     });
 }
 
-NODISCARD static QString normalizeForUser(const CharacterEncodingEnum userEncoding,
-                                          const QString &s,
-                                          const bool goAhead)
+NODISCARD static QString normalizeForUser(const QString &s, const bool goAhead)
 {
-    const auto out = std::invoke([goAhead, &userEncoding, &s]() -> std::string {
+    const auto out = std::invoke([goAhead, &s]() -> std::string {
         std::ostringstream oss;
-        normalizeForUser(oss,
-                         goAhead,
-                         mmqt::toStdStringUtf8((getConfig().parser.decodeEmoji
-                                                && userEncoding == CharacterEncodingEnum::UTF8
-                                                && s.contains(char_consts::C_COLON))
-                                                   ? mmqt::decodeEmojiShortCodes(s)
-                                                   : s));
+        normalizeForUser(oss, goAhead, mmqt::toStdStringUtf8(s));
         return std::move(oss).str();
     });
 
@@ -110,7 +101,7 @@ void UserTelnet::onAnalyzeUserStream(const TelnetIacBytes &data)
 
 void UserTelnet::onSendToUser(const QString &s, const bool goAhead)
 {
-    auto outdata = normalizeForUser(getEncoding(), s, goAhead);
+    auto outdata = normalizeForUser(s, goAhead);
     submitOverTelnet(outdata, goAhead);
 }
 

@@ -14,7 +14,6 @@
 #include "./global/ConfigConsts.h"
 #include "./global/Version.h"
 #include "./global/WinSock.h"
-#include "./global/emojis.h"
 #include "./observer/gameobserver.h"
 #include "./proxy/connectionlistener.h"
 
@@ -162,7 +161,6 @@ int main(int argc, char **argv)
     }
 
     auto tryLoadingWinSock = std::make_unique<WinSock>();
-    tryLoadEmojis(QStringLiteral(":/emojis/short-codes.json"));
 
     const auto &connection = getConfig().connection;
     qInfo().noquote() << "[core] MUME" << connection.remoteServerName << connection.remotePort

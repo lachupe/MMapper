@@ -17,7 +17,6 @@
 #include "../src/global/TaggedString.h"
 #include "../src/global/TextUtils.h"
 #include "../src/global/WeakHandle.h"
-#include "../src/global/emojis.h"
 #include "../src/global/entities.h"
 #include "../src/global/string_view_utils.h"
 #include "../src/global/utils.h"
@@ -60,11 +59,6 @@ void TestGlobal::charUtilsTest()
 void TestGlobal::colorTest()
 {
     test::testColor();
-}
-
-void TestGlobal::emojiTest()
-{
-    test::test_emojis();
 }
 
 void TestGlobal::entitiesTest()

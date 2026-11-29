@@ -63,8 +63,6 @@ public:
     struct NODISCARD ParserSettings final
     {
         char prefixChar = char_consts::C_UNDERSCORE;
-        bool encodeEmoji = true;
-        bool decodeEmoji = true;
 
     private:
         SUBGROUP();

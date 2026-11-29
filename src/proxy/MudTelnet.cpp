@@ -10,7 +10,6 @@
 #include "../global/SendToUser.h"
 #include "../global/TextUtils.h"
 #include "../global/Version.h"
-#include "../global/emojis.h"
 #include "GmcpUtils.h"
 
 #include <charconv>
@@ -305,17 +304,9 @@ void MudTelnet::onSubmitGmcpMumeClient(const GmcpMessage &m)
 
 void MudTelnet::submitOneLine(const QString &inputLine)
 {
-    auto submit = [this](const QString &s) {
-        if (getConfig().parser.encodeEmoji && mmqt::containsNonLatin1Codepoints(s)) {
-            submitOverTelnet(mmqt::encodeEmojiShortCodes(s), false);
-        } else {
-            submitOverTelnet(s, false);
-        }
-    };
-
     assert(isOneLineCrlf(inputLine));
 
-    submit(inputLine);
+    submitOverTelnet(inputLine, false);
 }
 
 void MudTelnet::onSendToMud(const QString &s)
