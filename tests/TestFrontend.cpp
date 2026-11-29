@@ -720,6 +720,13 @@ void TestFrontend::positionSyncTest()
     lit.terrain = RoomTerrainEnum::CITY;
     lit.exits[ExitDirEnum::EAST].exists = true;
     const QJsonObject first = sync.onPosition(lit).value();
+    // Each exit under mumesync's own direction (ExitDirEnum counts N, S, E, W; mumesync N, E, S, W).
+    lit.exits[ExitDirEnum::SOUTH].exists = true;
+    const mumesync::Observation shown = FrontendSync::observationOf(lit);
+    QVERIFY(shown.exits[static_cast<size_t>(mumesync::Dir::East)].shown);
+    QVERIFY(shown.exits[static_cast<size_t>(mumesync::Dir::South)].shown);
+    QVERIFY(!shown.exits[static_cast<size_t>(mumesync::Dir::West)].shown);
+    lit.exits[ExitDirEnum::SOUTH].exists = false;
     QCOMPARE(first["how"].toString(), QStringLiteral("confirmed"));
     QCOMPARE(first["room"].toString(), QStringLiteral("square"));
 

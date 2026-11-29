@@ -16,6 +16,13 @@ namespace {
 constexpr size_t SHOWN_CANDIDATES = 5;
 
 constexpr const char *DIR_KEYS[mumesync::NUM_DIRS] = {"n", "e", "s", "w", "u", "d"};
+/// MMapper's direction for each of mumesync's: ExitDirEnum counts N, S, E, W, U, D, mumesync N, E, S, W, U, D.
+constexpr ExitDirEnum EXIT_DIRS[mumesync::NUM_DIRS] = {ExitDirEnum::NORTH,
+                                                       ExitDirEnum::EAST,
+                                                       ExitDirEnum::SOUTH,
+                                                       ExitDirEnum::WEST,
+                                                       ExitDirEnum::UP,
+                                                       ExitDirEnum::DOWN};
 
 mumesync::Move moveOf(const CommandEnum move)
 {
@@ -64,7 +71,7 @@ mumesync::Observation FrontendSync::observationOf(const RoomPosition &position)
     }
     o.canSee = position.canSee;
     for (size_t i = 0; i < mumesync::NUM_DIRS; ++i) {
-        const RoomInfoExit &exit = position.exits[static_cast<ExitDirEnum>(i)];
+        const RoomInfoExit &exit = position.exits[EXIT_DIRS[i]];
         mumesync::SeenExit &seen = o.exits[i];
         seen.shown = exit.exists;
         seen.hidden = exit.hidden;
