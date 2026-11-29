@@ -183,8 +183,7 @@ namespace {
 // "*Stolb the Orc* [stolb]". The same pattern as CombatLines.cpp's g_label, less the possessive
 // "s" that only a blow's line can carry; not shared, because every target that compiles this file
 // would then have to compile the combat parser as well.
-const QRegularExpression g_groupLabel{
-    QStringLiteral(R"(\s+(?:\([^()]{1,8}\)|\[[^\[\]]{1,12}\])$)")};
+const QRegularExpression g_groupLabel{QStringLiteral(R"(\s+(?:\([^()]{1,8}\)|\[[^\[\]]{1,12}\])$)")};
 
 // The one who is coming or going: everything before the verb. "X leaves north.", "X leaves east
 // riding a hungry warg.", "X leaves with a sigh.", "X has arrived from the south.", and any other
@@ -266,8 +265,8 @@ QString readMoverName(const XmlElement &element)
 
 std::optional<XmlElement> plainMovementElement(const QString &line)
 {
-    static const QRegularExpression leaves{QStringLiteral(
-        R"(^\S.*? leaves (?:north|south|east|west|up|down)(?:[ ,].*)?\.$)")};
+    static const QRegularExpression leaves{
+        QStringLiteral(R"(^\S.*? leaves (?:north|south|east|west|up|down)(?:[ ,].*)?\.$)")};
     static const QRegularExpression arrives{QStringLiteral(
         R"(^\S.*? (?:has arrived|arrives) from (?:the (?:north|south|east|west)|above|below)(?:[ ,].*)?\.$)")};
     const QString text = line.trimmed();

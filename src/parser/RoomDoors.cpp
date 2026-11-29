@@ -72,8 +72,7 @@ const LinePattern g_doorLines[] = {
     // A move refused by a shut door. 2,205 lines; "The woodendoor seems to be closed."
     // log-2005.08.31-14.00.43.txt:2344, "The gate seems to be closed." log-2006.01.06-01.59.16.txt:54137.
     // "seem" for a plural keyword is MMapper's own (AbstractParser-Actions.cpp), in no log.
-    {QRegularExpression{QStringLiteral("^The " DOOR R"( seems? to be closed\.$)")},
-     K::SEEMS_CLOSED},
+    {QRegularExpression{QStringLiteral("^The " DOOR R"( seems? to be closed\.$)")}, K::SEEMS_CLOSED},
     // A look at a side with a door. "The hangingbranch is closed." after `l s`
     // log-2006.01.04-22.01.05.txt:20040-20043, "The deadbark is open." after `l w`
     // log-2006.02.01-22.13.02.txt:130136-130138 (94 and 107 lines of the two shapes).
@@ -124,8 +123,8 @@ const LinePattern g_doorLines[] = {
     // "As you throw a twisted rock fragment at the door, there is an explosion."
     // log-2005.10.04-03.05.23.txt:46526; somebody else's, "As Kazadoe (K) throws a twisted rock
     // fragment at the gate, there is an explosion." log-2006.01.04-03.42.35.txt:11765.
-    {QRegularExpression{QStringLiteral(
-         R"(^As (?:you throw|(?<a>.+?) throws) .+? at the )" DOOR R"(, there is an explosion\.$)")},
+    {QRegularExpression{QStringLiteral(R"(^As (?:you throw|(?<a>.+?) throws) .+? at the )" DOOR
+                                       R"(, there is an explosion\.$)")},
      K::EXPLOSION},
     // A break door that failed on a blocked door. "The will blocking the trapdoor resisted your
     // spell." log-2005.10.27-01.19.35.txt:7114 (9).
@@ -134,8 +133,8 @@ const LinePattern g_doorLines[] = {
     // The Unqalome doors. "The door slams shut, and a thick layer of ice covers it."
     // log-2005.11.02-01.27.58.txt:23464 (92); "A thick layer of ice covers the door."
     // log-2005.09.05-19.23.16.txt:67137 (27).
-    {QRegularExpression{QStringLiteral(
-         "^The " DOOR R"( slams shut, and a thick layer of ice covers it\.$)")},
+    {QRegularExpression{
+         QStringLiteral("^The " DOOR R"( slams shut, and a thick layer of ice covers it\.$)")},
      K::ICED},
     {QRegularExpression{QStringLiteral("^A thick layer of ice covers the " DOOR R"(\.$)")}, K::ICED},
     // `open exit w` at such a door: log-2005.09.05-19.23.16.txt:66914 (8).

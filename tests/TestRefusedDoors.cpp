@@ -37,42 +37,82 @@ struct NODISCARD RefusedCase final
 
 const RefusedCase g_refused[] = {
     // already so
-    {"You are already standing.", "stand", "already", "", false,
-     "log-2005.08.31-14.00.43.txt:1399"},
+    {"You are already standing.", "stand", "already", "", false, "log-2005.08.31-14.00.43.txt:1399"},
     {"You are already resting.", "rest", "already", "", false, "log-2005.09.05-19.23.16.txt:1436"},
-    {"You are already sound asleep.", "sleep", "already", "", false,
+    {"You are already sound asleep.",
+     "sleep",
+     "already",
+     "",
+     false,
      "log-2005.09.05-19.23.16.txt:5773"},
     {"You are already awake...", "wake", "already", "", false, "log-2005.09.05-19.23.16.txt:2142"},
     {"You are already riding.", "ride", "already", "", false, "log-2005.09.05-19.23.16.txt:38128"},
     {"You are not riding.", "dismount", "already", "", false, "log-2005.08.31-14.00.43.txt:1615"},
-    {"You are already attempting to flee!", "flee", "already", "", false,
+    {"You are already attempting to flee!",
+     "flee",
+     "already",
+     "",
+     false,
      "log-2005.08.31-14.00.43.txt:804"},
-    {"A pony is already following you!", "lead", "already", "A pony", false,
+    {"A pony is already following you!",
+     "lead",
+     "already",
+     "A pony",
+     false,
      "log-2005.09.05-19.23.16.txt:280"},
-    {"A pack horse (my) is already following you!", "lead", "already", "A pack horse (my)",
-     false, "log-2005.10.08-15.55.31.txt:4133"},
-    {"Bash someone already bashed? Aren't we funny?", "bash", "already", "", false,
+    {"A pack horse (my) is already following you!",
+     "lead",
+     "already",
+     "A pack horse (my)",
+     false,
+     "log-2005.10.08-15.55.31.txt:4133"},
+    {"Bash someone already bashed? Aren't we funny?",
+     "bash",
+     "already",
+     "",
+     false,
      "log-2005.09.15-21.01.17.txt:22647"},
     // the position, the fight
-    {"Rest while fighting? Are you MAD?", "rest", "fighting", "", false,
+    {"Rest while fighting? Are you MAD?",
+     "rest",
+     "fighting",
+     "",
+     false,
      "log-2005.09.15-21.01.17.txt:90756"},
-    {"Sleep while fighting? Are you MAD?", "sleep", "fighting", "", false,
+    {"Sleep while fighting? Are you MAD?",
+     "sleep",
+     "fighting",
+     "",
+     false,
      "log-2006.02.05-19.56.25.txt:67907"},
     {"You can't wake up!", "wake", "slept", "", false, "log-2005.11.08-15.42.24.txt:50038"},
-    {"You can't do this sitting!", "cast", "position", "", false,
-     "log-2005.09.05-19.23.16.txt:1003"},
-    {"Your opponent won't stop this fight just like that.", "disengage", "fighting", "", false,
+    {"You can't do this sitting!", "cast", "position", "", false, "log-2005.09.05-19.23.16.txt:1003"},
+    {"Your opponent won't stop this fight just like that.",
+     "disengage",
+     "fighting",
+     "",
+     false,
      "log-2005.09.21-01.39.48.txt:28473"},
-    {"Disengage what? You must be fighting!", "disengage", "not-fighting", "", false,
+    {"Disengage what? You must be fighting!",
+     "disengage",
+     "not-fighting",
+     "",
+     false,
      "log-2005.09.05-19.23.16.txt:106747"},
-    {"You cannot bash someone you aren't fighting!", "bash", "not-fighting", "", false,
+    {"You cannot bash someone you aren't fighting!",
+     "bash",
+     "not-fighting",
+     "",
+     false,
      "log-2005.09.15-21.01.17.txt:45845"},
-    {"You cannot kick someone you aren't fighting!", "kick", "not-fighting", "", false,
-     "M row 302"},
-    {"But nobody is fighting him!", "assist", "not-fighting", "", false,
+    {"You cannot kick someone you aren't fighting!", "kick", "not-fighting", "", false, "M row 302"},
+    {"But nobody is fighting him!",
+     "assist",
+     "not-fighting",
+     "",
+     false,
      "log-2006.05.02-16.20.44.txt:6970"},
-    {"What about fleeing instead?", "rescue", "self", "", false,
-     "log-2005.09.15-21.01.17.txt:28241"},
+    {"What about fleeing instead?", "rescue", "self", "", false, "log-2005.09.15-21.01.17.txt:28241"},
     // MUME keeps the command
     {"You will attempt to flee!", "flee", "queued", "", false, "log-2005.08.31-14.00.43.txt:2451"},
     {"You are too busy right now!", "", "busy", "", false, "log-2005.09.05-19.23.16.txt:81106"},
@@ -83,70 +123,176 @@ const RefusedCase g_refused[] = {
     {"Hit whom?", "kill", "no-target", "", false, "log-2006.08.28-17.47.08.txt:42817"},
     {"Lead what?", "lead", "no-target", "", false, "log-2005.09.15-21.01.17.txt:42856"},
     {"They aren't here.", "", "no-target", "", false, "log-2005.08.31-14.00.43.txt:4582"},
-    {"You don't see a second rack.", "", "no-target", "rack", false,
+    {"You don't see a second rack.",
+     "",
+     "no-target",
+     "rack",
+     false,
      "mume3d all-2026-10-03-134913.log:1329"},
-    {"No one here by that name.", "", "no-target", "", false,
-     "log-2005.09.05-19.23.16.txt:58262"},
-    {"No one responds to your commanding voice.", "order", "no-target", "", false,
+    {"No one here by that name.", "", "no-target", "", false, "log-2005.09.05-19.23.16.txt:58262"},
+    {"No one responds to your commanding voice.",
+     "order",
+     "no-target",
+     "",
+     false,
      "log-2005.09.21-01.39.48.txt:19820"},
     // no room
-    {"Alas! You have no fighting space left!", "rescue", "no-space", "", false,
+    {"Alas! You have no fighting space left!",
+     "rescue",
+     "no-space",
+     "",
+     false,
      "log-2005.09.15-21.01.17.txt:54684"},
-    {"Alas! The melee is too dense to target her safely!", "kill", "no-space", "", false,
+    {"Alas! The melee is too dense to target her safely!",
+     "kill",
+     "no-space",
+     "",
+     false,
      "log-2005.10.06-18.57.04.txt:123771"},
     // the character
     {"You are too afraid.", "", "afraid", "", false, "log-2005.08.31-14.00.43.txt:1353"},
-    {"Alas, your lips are sealed!", "cast", "silenced", "", false,
+    {"Alas, your lips are sealed!",
+     "cast",
+     "silenced",
+     "",
+     false,
      "log-2005.12.11-20.24.40.txt:41778"},
-    {"Sorry, you can't do that, you don't have any idea about it!", "", "no-skill", "", false,
+    {"Sorry, you can't do that, you don't have any idea about it!",
+     "",
+     "no-skill",
+     "",
+     false,
      "log-2005.11.01-00.23.09.txt:11609"},
-    {"Maybe learning how to bash would help?", "bash", "no-skill", "", false,
+    {"Maybe learning how to bash would help?",
+     "bash",
+     "no-skill",
+     "",
+     false,
      "log-2006.05.20-01.28.11.txt:61399"},
-    {"Perhaps you should learn the art of backstabbing...", "backstab", "no-skill", "", false,
+    {"Perhaps you should learn the art of backstabbing...",
+     "backstab",
+     "no-skill",
+     "",
+     false,
      "log-2006.02.14-00.57.13.txt:68916"},
-    {"You need a shield to do that successfully.", "bash", "no-item", "shield", false,
+    {"You need a shield to do that successfully.",
+     "bash",
+     "no-item",
+     "shield",
+     false,
      "log-2006.01.06-20.57.51.txt:71429"},
-    {"You need a knife to do that.", "butcher", "no-item", "knife", false,
+    {"You need a knife to do that.",
+     "butcher",
+     "no-item",
+     "knife",
+     false,
      "log-2005.09.05-19.23.16.txt:51404"},
-    {"You need a lance and a mount to charge.", "charge", "no-item", "lance", false,
+    {"You need a lance and a mount to charge.",
+     "charge",
+     "no-item",
+     "lance",
+     false,
      "log-2005.12.11-20.24.40.txt:101142"},
-    {"You need a whetstone in your equipment.", "whet", "no-item", "whetstone", false,
+    {"You need a whetstone in your equipment.",
+     "whet",
+     "no-item",
+     "whetstone",
+     false,
      "log-2006.02.12-20.44.23.txt:137651"},
     // the mount
-    {"It's too difficult to ride here.", "move", "noride", "", false,
+    {"It's too difficult to ride here.",
+     "move",
+     "noride",
+     "",
+     false,
      "log-2005.09.07-02.50.20.txt:15394"},
-    {"Oops! You cannot go there riding!", "move", "noride", "", true,
+    {"Oops! You cannot go there riding!",
+     "move",
+     "noride",
+     "",
+     true,
      "log-2005.08.31-14.00.43.txt:1305"},
     {"You cannot ride there.", "move", "noride", "", true, "M row 242"},
-    {"OOPS! You cannot go there while riding!", "move", "noride", "", true,
+    {"OOPS! You cannot go there while riding!",
+     "move",
+     "noride",
+     "",
+     true,
      "CombatLines.cpp g_refusals (today's wording)"},
-    {"You don't control your mount!", "move", "no-control", "", false,
+    {"You don't control your mount!",
+     "move",
+     "no-control",
+     "",
+     false,
      "log-2005.12.19-20.51.29.txt:75928"},
-    {"A pack horse doesn't want to follow you!", "lead", "unwilling", "A pack horse", false,
+    {"A pack horse doesn't want to follow you!",
+     "lead",
+     "unwilling",
+     "A pack horse",
+     false,
      "log-2005.11.07-05.28.32.txt:10776"},
-    {"You cannot camp while riding.", "camp", "riding", "", false,
+    {"You cannot camp while riding.",
+     "camp",
+     "riding",
+     "",
+     false,
      "log-2006.02.03-00.39.44.txt:113597"},
     // the place
-    {"You are unable to manoeuvre past a huge stone giant.", "move", "guarded",
-     "a huge stone giant", false, "log-2005.08.31-14.00.43.txt:13462"},
-    {"You can't proceed while the crack is in motion.", "move", "door-moving", "crack", false,
+    {"You are unable to manoeuvre past a huge stone giant.",
+     "move",
+     "guarded",
+     "a huge stone giant",
+     false,
+     "log-2005.08.31-14.00.43.txt:13462"},
+    {"You can't proceed while the crack is in motion.",
+     "move",
+     "door-moving",
+     "crack",
+     false,
      "log-2005.09.05-19.23.16.txt:30353"},
-    {"The ice layer is too thick and prevents you from reaching it.", "open", "door-iced", "",
-     false, "log-2005.09.05-19.23.16.txt:66914"},
-    {"The will blocking the trapdoor resisted your spell.", "cast", "door-blocked", "trapdoor",
-     false, "log-2005.10.27-01.19.35.txt:7114"},
+    {"The ice layer is too thick and prevents you from reaching it.",
+     "open",
+     "door-iced",
+     "",
+     false,
+     "log-2005.09.05-19.23.16.txt:66914"},
+    {"The will blocking the trapdoor resisted your spell.",
+     "cast",
+     "door-blocked",
+     "trapdoor",
+     false,
+     "log-2005.10.27-01.19.35.txt:7114"},
     {"It is pitch black...", "look", "dark", "", false, "log-2005.08.31-14.00.43.txt:8573"},
-    {"You can't do that under water!", "", "water", "", false,
-     "log-2005.11.07-15.57.10.txt:79367"},
-    {"Tracking in water is not possible.", "track", "water", "", false,
+    {"You can't do that under water!", "", "water", "", false, "log-2005.11.07-15.57.10.txt:79367"},
+    {"Tracking in water is not possible.",
+     "track",
+     "water",
+     "",
+     false,
      "log-2005.09.21-01.39.48.txt:13688"},
-    {"You fail to find tracks on the stone floor.", "track", "not-here", "", false,
+    {"You fail to find tracks on the stone floor.",
+     "track",
+     "not-here",
+     "",
+     false,
      "log-2005.09.21-01.39.48.txt:62112"},
-    {"You cannot camp in the city.", "camp", "not-here", "", false,
+    {"You cannot camp in the city.",
+     "camp",
+     "not-here",
+     "",
+     false,
      "log-2006.02.09-19.48.52.txt:134955"},
-    {"You cannot guess the time indoors.", "time", "not-here", "", false,
+    {"You cannot guess the time indoors.",
+     "time",
+     "not-here",
+     "",
+     false,
      "log-2005.08.31-14.00.43.txt:5990"},
-    {"Sorry, but you cannot do that here!", "", "not-here", "", false,
+    {"Sorry, but you cannot do that here!",
+     "",
+     "not-here",
+     "",
+     false,
      "log-2005.09.21-01.39.48.txt:51268"},
     {"You are unable to leave this place.", "", "not-here", "", false, "M row 153"},
 };
@@ -163,82 +309,114 @@ struct NODISCARD NotRefusedCase final
 // refusedFromCombat() instead (refusalOfLine()), so that each line is one Char.Refused.
 const NotRefusedCase g_notRefused[] = {
     // MMapper.Combat.Event kind refused (CombatLines.cpp g_refusals)
-    {"No way! You are fighting for your life!", "Combat.Event refused fighting",
+    {"No way! You are fighting for your life!",
+     "Combat.Event refused fighting",
      "log-2005.09.06-14.57.57.txt:2702"},
-    {"You are too exhausted.", "Combat.Event refused exhausted",
+    {"You are too exhausted.",
+     "Combat.Event refused exhausted",
      "log-2005.10.08-15.55.31.txt:58239"},
-    {"You are too exhausted to ride.", "Combat.Event refused exhausted",
+    {"You are too exhausted to ride.",
+     "Combat.Event refused exhausted",
      "log-2005.12.19-20.51.29.txt:136070"},
-    {"A pack horse is too exhausted.", "Combat.Event refused mount-exhausted",
+    {"A pack horse is too exhausted.",
+     "Combat.Event refused mount-exhausted",
      "log-2005.09.07-02.50.20.txt:82513"},
-    {"Your mount refuses to follow your orders!", "Combat.Event refused mount-refuses",
+    {"Your mount refuses to follow your orders!",
+     "Combat.Event refused mount-refuses",
      "log-2005.08.31-14.00.43.txt:2257"},
     {"ZBLAM! A pack horse (my) doesn't want you riding him anymore.",
-     "Combat.Event refused thrown", "log-2005.09.05-19.23.16.txt:2915"},
-    {"Nah... You feel too relaxed to do that..", "Combat.Event refused resting",
+     "Combat.Event refused thrown",
+     "log-2005.09.05-19.23.16.txt:2915"},
+    {"Nah... You feel too relaxed to do that..",
+     "Combat.Event refused resting",
      "log-2005.09.21-01.39.48.txt:1330"},
-    {"Maybe you should get on your feet first?", "Combat.Event refused sitting",
+    {"Maybe you should get on your feet first?",
+     "Combat.Event refused sitting",
      "log-2005.09.15-21.01.17.txt:9519"},
-    {"In your dreams, or what?", "Combat.Event refused sleeping",
+    {"In your dreams, or what?",
+     "Combat.Event refused sleeping",
      "log-2005.09.21-01.39.48.txt:9838"},
-    {"The door seems to be closed.", "Combat.Event refused door-closed",
+    {"The door seems to be closed.",
+     "Combat.Event refused door-closed",
      "log-2005.09.05-19.23.16.txt:27966"},
-    {"Alas, you cannot go that way...", "Combat.Event refused no-exit",
+    {"Alas, you cannot go that way...",
+     "Combat.Event refused no-exit",
      "log-2005.09.21-01.39.48.txt:1265"},
-    {"The ascent is too steep, you need to climb to go there.", "Combat.Event refused climb",
+    {"The ascent is too steep, you need to climb to go there.",
+     "Combat.Event refused climb",
      "log-2005.09.21-01.39.48.txt:65863"},
     {"You failed to climb there and fall down, hurting yourself.",
-     "Combat.Event refused climb-failed", "action-rules.md 1.3 (L 152)"},
-    {"You need to swim to go there.", "Combat.Event refused swim",
+     "Combat.Event refused climb-failed",
+     "action-rules.md 1.3 (L 152)"},
+    {"You need to swim to go there.",
+     "Combat.Event refused swim",
      "log-2005.12.12-16.09.18.txt:3286"},
-    {"You failed swimming there.", "Combat.Event refused swim-failed",
+    {"You failed swimming there.",
+     "Combat.Event refused swim-failed",
      "log-2005.09.21-01.39.48.txt:23006"},
-    {"You can't go into deep water!", "Combat.Event refused deep-water",
+    {"You can't go into deep water!",
+     "Combat.Event refused deep-water",
      "log-2005.10.08-15.55.31.txt:1893"},
     {"Nobody here by that name.", "Combat.Event refused no-target", "M row 56"},
-    {"Alas! There was no clear line of sight to him!", "Combat.Event refused no-line-of-sight",
+    {"Alas! There was no clear line of sight to him!",
+     "Combat.Event refused no-line-of-sight",
      "M row 63"},
-    {"Alas! There is no fighting space left to reach him!", "Combat.Event refused no-space",
+    {"Alas! There is no fighting space left to reach him!",
+     "Combat.Event refused no-space",
      "log-2005.10.16-23.42.44.txt:23666"},
-    {"You're already fighting!", "Combat.Event refused already-fighting",
+    {"You're already fighting!",
+     "Combat.Event refused already-fighting",
      "log-2005.09.15-18.43.38.txt:2408"},
     {"Alas! You failed to reach him through the melee.", "Combat.Event refused melee", "M row 62"},
-    {"Your victim has disappeared!", "Combat.Event refused victim-gone",
+    {"Your victim has disappeared!",
+     "Combat.Event refused victim-gone",
      "log-2005.11.02-01.27.58.txt:23465"},
-    {"You can't do that while fighting.", "Combat.Event refused while-fighting",
+    {"You can't do that while fighting.",
+     "Combat.Event refused while-fighting",
      "log-2006.03.06-01.08.16.txt:25417"},
-    {"Do you not consider fighting as standing?", "Combat.Event refused already-standing",
+    {"Do you not consider fighting as standing?",
+     "Combat.Event refused already-standing",
      "log-2005.09.15-18.43.38.txt:12179"},
     {"You are not fighting.", "Combat.Event refused not-fighting", "M row 35"},
     {"But your crossbow is already loaded!", "Combat.Event refused already-loaded", "M row 79"},
     // MMapper.Combat.Event kinds rescue, assist, backstab, cast with phase refused
-    {"Who do you want to rescue?", "Combat.Event rescue refused no-target",
+    {"Who do you want to rescue?",
+     "Combat.Event rescue refused no-target",
      "log-2005.10.16-23.42.44.txt:6794"},
-    {"But nobody is fighting him?", "Combat.Event rescue refused not-fighting",
+    {"But nobody is fighting him?",
+     "Combat.Event rescue refused not-fighting",
      "log-2005.09.15-21.01.17.txt:10475"},
-    {"Who do you want to assist?", "Combat.Event assist refused",
+    {"Who do you want to assist?",
+     "Combat.Event assist refused",
      "log-2005.09.06-14.57.57.txt:2620"},
-    {"You can't backstab a fighting person, too alert!", "Combat.Event backstab refused fighting",
+    {"You can't backstab a fighting person, too alert!",
+     "Combat.Event backstab refused fighting",
      "M row 250"},
     {"For a successful backstab you need to be wielding a suitable weapon.",
-     "Combat.Event backstab refused weapon", "M row 252"},
-    {"You can't concentrate enough while resting.", "Combat.Event cast refused resting",
+     "Combat.Event backstab refused weapon",
+     "M row 252"},
+    {"You can't concentrate enough while resting.",
+     "Combat.Event cast refused resting",
      "log-2005.08.31-14.00.43.txt:11789"},
-    {"Impossible! You can't concentrate enough.", "Combat.Event cast refused",
+    {"Impossible! You can't concentrate enough.",
+     "Combat.Event cast refused",
      "log-2005.12.19-20.51.29.txt:122009"},
-    {"Alas, not enough mana flows through you...", "Combat.Event cast refused mana",
+    {"Alas, not enough mana flows through you...",
+     "Combat.Event cast refused mana",
      "log-2005.09.07-02.50.20.txt:8605"},
     {"What should the spell be cast upon?", "Combat.Event cast refused no-target", "M row 21"},
     {"Try learning some spells first!", "Combat.Event cast refused no-spells", "M row 23"},
     // MMapper.Combat.Event flee failed: an outcome, not a refusal
     {"PANIC! You can't quit the fight!", "Combat.Event flee failed", "M row 41"},
-    {"You try to flee, but cannot!", "Combat.Event flee failed",
+    {"You try to flee, but cannot!",
+     "Combat.Event flee failed",
      "log-2005.10.08-15.55.31.txt:17004"},
 };
 
 // The same for the readers TestRefusedDoors does not link, and lines that refuse nothing.
 const NotRefusedCase g_notRefusedElsewhere[] = {
-    {"You failed to control a mother eagle (one).", "Char.Followers reply failed",
+    {"You failed to control a mother eagle (one).",
+     "Char.Followers reply failed",
      "log-2005.11.07-15.57.10.txt:38029"},
     {"Order who to do what?", "Char.Followers reply syntax", "log-2005.11.03-21.45.23.txt:2566"},
     // Door answers that mean nothing without the command: refusedFromDoorReply() has them, and
@@ -369,24 +547,60 @@ void TestRefusedDoors::refusedDoorReplyTest()
         const char *source;
     };
     const Case cases[] = {
-        {reply(A::OPEN, "exit", "e", R::LOCKED, "It seems to be locked."), "open", "door-locked",
-         "", "e", "log-2006.08.03-19.24.37.txt:18504-18505"},
-        {reply(A::LOCK, "exit", "", R::LOCKED, "It's already locked!"), "lock", "already", "", "",
+        {reply(A::OPEN, "exit", "e", R::LOCKED, "It seems to be locked."),
+         "open",
+         "door-locked",
+         "",
+         "e",
+         "log-2006.08.03-19.24.37.txt:18504-18505"},
+        {reply(A::LOCK, "exit", "", R::LOCKED, "It's already locked!"),
+         "lock",
+         "already",
+         "",
+         "",
          "log-2006.02.14-00.57.13.txt:54284-54287"},
-        {reply(A::UNLOCK, "exit", "s", R::UNLOCKED, "It's already unlocked, it seems."), "unlock",
-         "already", "", "s", "log-2006.05.15-18.37.20.txt:82344-82346"},
-        {reply(A::OPEN, "exit", "", R::ALREADY_OPEN, "It's already open!"), "open", "already", "",
-         "", "log-2005.11.02-01.27.58.txt:23486-23487"},
-        {reply(A::CLOSE, "exit", "w", R::ALREADY_CLOSED, "It's already closed!"), "close",
-         "already", "", "w", "log-2005.09.07-02.50.20.txt:67604-67606"},
+        {reply(A::UNLOCK, "exit", "s", R::UNLOCKED, "It's already unlocked, it seems."),
+         "unlock",
+         "already",
+         "",
+         "s",
+         "log-2006.05.15-18.37.20.txt:82344-82346"},
+        {reply(A::OPEN, "exit", "", R::ALREADY_OPEN, "It's already open!"),
+         "open",
+         "already",
+         "",
+         "",
+         "log-2005.11.02-01.27.58.txt:23486-23487"},
+        {reply(A::CLOSE, "exit", "w", R::ALREADY_CLOSED, "It's already closed!"),
+         "close",
+         "already",
+         "",
+         "w",
+         "log-2005.09.07-02.50.20.txt:67604-67606"},
         {reply(A::UNLOCK, "exit", "e", R::NO_KEY, "You do not have the proper key for that."),
-         "unlock", "no-item", "key", "e", "log-2006.03.14-21.39.15.txt:27484-27485"},
-        {reply(A::OPEN, "exit", "e", R::CANNOT, "That's impossible, I'm afraid."), "open",
-         "door-blocked", "", "e", "log-2005.10.04-03.05.23.txt:46509-46510"},
-        {reply(A::CLOSE, "corner", "n", R::CANNOT, "That's absurd."), "close", "unknown", "", "n",
+         "unlock",
+         "no-item",
+         "key",
+         "e",
+         "log-2006.03.14-21.39.15.txt:27484-27485"},
+        {reply(A::OPEN, "exit", "e", R::CANNOT, "That's impossible, I'm afraid."),
+         "open",
+         "door-blocked",
+         "",
+         "e",
+         "log-2005.10.04-03.05.23.txt:46509-46510"},
+        {reply(A::CLOSE, "corner", "n", R::CANNOT, "That's absurd."),
+         "close",
+         "unknown",
+         "",
+         "n",
          "log-2006.02.09-00.15.52.txt:46231-46232"},
-        {reply(A::CLOSE, "exit", "d", R::NOT_FOUND, "You don't see any exit there."), "close",
-         "not-here", "", "d", "log-2006.05.02-22.38.10.txt:17804-17805"},
+        {reply(A::CLOSE, "exit", "d", R::NOT_FOUND, "You don't see any exit there."),
+         "close",
+         "not-here",
+         "",
+         "d",
+         "log-2006.05.02-22.38.10.txt:17804-17805"},
     };
     for (const Case &c : cases) {
         const auto refused = refusedFromDoorReply(c.reply);
@@ -433,61 +647,168 @@ void TestRefusedDoors::doorLinesTest()
         const char *source;
     };
     const Case cases[] = {
-        {"The woodendoor seems to be closed.", K::SEEMS_CLOSED, "woodendoor", "", "",
+        {"The woodendoor seems to be closed.",
+         K::SEEMS_CLOSED,
+         "woodendoor",
+         "",
+         "",
          "log-2005.08.31-14.00.43.txt:2344"},
-        {"The gate seems to be closed.", K::SEEMS_CLOSED, "gate", "", "",
+        {"The gate seems to be closed.",
+         K::SEEMS_CLOSED,
+         "gate",
+         "",
+         "",
          "log-2006.01.06-01.59.16.txt:54137"},
-        {"The hangingbranch is closed.", K::LOOKED_CLOSED, "hangingbranch", "", "",
+        {"The hangingbranch is closed.",
+         K::LOOKED_CLOSED,
+         "hangingbranch",
+         "",
+         "",
          "log-2006.01.04-22.01.05.txt:20043"},
-        {"The deadbark is open.", K::LOOKED_OPEN, "deadbark", "", "",
+        {"The deadbark is open.",
+         K::LOOKED_OPEN,
+         "deadbark",
+         "",
+         "",
          "log-2006.02.01-22.13.02.txt:130138"},
-        {"The door is opened from the other side.", K::OPENED, "door", "", "",
+        {"The door is opened from the other side.",
+         K::OPENED,
+         "door",
+         "",
+         "",
          "log-2005.08.31-14.00.43.txt:1607"},
-        {"The sturdydoor is closed from the other side.", K::CLOSED, "sturdydoor", "", "",
+        {"The sturdydoor is closed from the other side.",
+         K::CLOSED,
+         "sturdydoor",
+         "",
+         "",
          "log-2005.12.08-02.16.02.txt:33830"},
-        {"The irondoor closes quietly.", K::CLOSED, "irondoor", "", "",
+        {"The irondoor closes quietly.",
+         K::CLOSED,
+         "irondoor",
+         "",
+         "",
          "log-2005.08.31-14.00.43.txt:1761"},
-        {"A brown-skinned orc opens the irondoor.", K::OPENED, "irondoor", "",
-         "A brown-skinned orc", "log-2005.08.31-14.00.43.txt:1747"},
-        {"A brown-skinned orc unlocks the irondoor.", K::UNLOCKED, "irondoor", "",
-         "A brown-skinned orc", "log-2005.08.31-14.00.43.txt:1746"},
-        {"Lungorthin closes the fence.", K::CLOSED, "fence", "", "Lungorthin",
+        {"A brown-skinned orc opens the irondoor.",
+         K::OPENED,
+         "irondoor",
+         "",
+         "A brown-skinned orc",
+         "log-2005.08.31-14.00.43.txt:1747"},
+        {"A brown-skinned orc unlocks the irondoor.",
+         K::UNLOCKED,
+         "irondoor",
+         "",
+         "A brown-skinned orc",
+         "log-2005.08.31-14.00.43.txt:1746"},
+        {"Lungorthin closes the fence.",
+         K::CLOSED,
+         "fence",
+         "",
+         "Lungorthin",
          "log-2005.08.31-14.00.43.txt:8864"},
-        {"Gumak the Uruk-hai locks the stonedoor.", K::LOCKED, "stonedoor", "",
-         "Gumak the Uruk-hai", "log-2005.09.05-19.23.16.txt:11151"},
-        {"Vardamir opens the door.", K::OPENED, "door", "", "Vardamir",
+        {"Gumak the Uruk-hai locks the stonedoor.",
+         K::LOCKED,
+         "stonedoor",
+         "",
+         "Gumak the Uruk-hai",
+         "log-2005.09.05-19.23.16.txt:11151"},
+        {"Vardamir opens the door.",
+         K::OPENED,
+         "door",
+         "",
+         "Vardamir",
          "log-2005.11.02-01.27.58.txt:23480"},
-        {"The irondoor gave away under the pressure.", K::GAVE_WAY, "irondoor", "", "",
+        {"The irondoor gave away under the pressure.",
+         K::GAVE_WAY,
+         "irondoor",
+         "",
+         "",
          "log-2005.09.05-19.23.16.txt:17300"},
-        {"The towerdoor is filled with a bright light.", K::LIT, "towerdoor", "", "",
+        {"The towerdoor is filled with a bright light.",
+         K::LIT,
+         "towerdoor",
+         "",
+         "",
          "log-2005.10.08-15.55.31.txt:41403"},
-        {"The exit west seems to blur for a while.", K::BLURRED, "", "w", "",
+        {"The exit west seems to blur for a while.",
+         K::BLURRED,
+         "",
+         "w",
+         "",
          "log-2005.09.05-19.23.16.txt:23805"},
-        {"The exit east seems to blur for a while.", K::BLURRED, "", "e", "",
+        {"The exit east seems to blur for a while.",
+         K::BLURRED,
+         "",
+         "e",
+         "",
          "log-2006.04.19-23.32.31.txt:88306"},
-        {"The door seems to blur for a while.", K::BLURRED, "door", "", "",
+        {"The door seems to blur for a while.",
+         K::BLURRED,
+         "door",
+         "",
+         "",
          "log-2005.10.04-03.05.23.txt:46527"},
-        {"The bars seems to blur for a while.", K::BLURRED, "bars", "", "",
+        {"The bars seems to blur for a while.",
+         K::BLURRED,
+         "bars",
+         "",
+         "",
          "log-2006.02.14-00.57.13.txt:53889"},
-        {"As you throw a twisted rock fragment at the door, there is an explosion.", K::EXPLOSION,
-         "door", "", "", "log-2005.10.04-03.05.23.txt:46526"},
+        {"As you throw a twisted rock fragment at the door, there is an explosion.",
+         K::EXPLOSION,
+         "door",
+         "",
+         "",
+         "log-2005.10.04-03.05.23.txt:46526"},
         {"As Kazadoe (K) throws a twisted rock fragment at the gate, there is an explosion.",
-         K::EXPLOSION, "gate", "", "Kazadoe (K)", "log-2006.01.04-03.42.35.txt:11765"},
-        {"The will blocking the trapdoor resisted your spell.", K::RESISTED, "trapdoor", "", "",
+         K::EXPLOSION,
+         "gate",
+         "",
+         "Kazadoe (K)",
+         "log-2006.01.04-03.42.35.txt:11765"},
+        {"The will blocking the trapdoor resisted your spell.",
+         K::RESISTED,
+         "trapdoor",
+         "",
+         "",
          "log-2005.10.27-01.19.35.txt:7114"},
-        {"The door slams shut, and a thick layer of ice covers it.", K::ICED, "door", "", "",
+        {"The door slams shut, and a thick layer of ice covers it.",
+         K::ICED,
+         "door",
+         "",
+         "",
          "log-2005.11.02-01.27.58.txt:23464"},
-        {"A thick layer of ice covers the door.", K::ICED, "door", "", "",
+        {"A thick layer of ice covers the door.",
+         K::ICED,
+         "door",
+         "",
+         "",
          "log-2005.09.05-19.23.16.txt:67137"},
-        {"The ice layer is too thick and prevents you from reaching it.", K::ICE_THICK, "", "", "",
+        {"The ice layer is too thick and prevents you from reaching it.",
+         K::ICE_THICK,
+         "",
+         "",
+         "",
          "log-2005.09.05-19.23.16.txt:66914"},
-        {"You aim your spell at the ice layer.", K::ICE_AIMED, "", "", "",
+        {"You aim your spell at the ice layer.",
+         K::ICE_AIMED,
+         "",
+         "",
+         "",
          "log-2005.09.21-01.39.48.txt:26019"},
-        {"\\|You aim your spell at the ice layer.", K::ICE_AIMED, "", "", "",
+        {"\\|You aim your spell at the ice layer.",
+         K::ICE_AIMED,
+         "",
+         "",
+         "",
          "log-2005.09.21-01.39.48.txt:26019 (with its twiddlers)"},
-        {"Some of the ice melts down.", K::ICE_MELTS, "", "", "",
-         "log-2005.09.21-01.39.48.txt:26020"},
-        {"The ice layer is completely molten!", K::ICE_MOLTEN, "", "", "",
+        {"Some of the ice melts down.", K::ICE_MELTS, "", "", "", "log-2005.09.21-01.39.48.txt:26020"},
+        {"The ice layer is completely molten!",
+         K::ICE_MOLTEN,
+         "",
+         "",
+         "",
          "log-2005.09.21-01.39.48.txt:26044"},
     };
     for (const Case &c : cases) {
@@ -514,7 +835,7 @@ void TestRefusedDoors::notDoorLinesTest()
         "It's already open!",
         "That's impossible, I'm afraid.",
         // Sentences of the same shape that are no door's.
-        "The sun is already high in the sky.", // log-2005 passim: no "is open/closed"
+        "The sun is already high in the sky.",   // log-2005 passim: no "is open/closed"
         "The fragile key breaks in your hands.", // log-2005.09.21-01.39.48.txt:26051
         "The trolls are extremely well tempered.",
         "Stolb says 'The door is open.'",
@@ -532,7 +853,9 @@ void TestRefusedDoors::exitsLineTest()
         QStringList parts;
         for (const DoorExit &exit : parseExitsLine(QString::fromUtf8(line))) {
             parts.append(exit.dir
-                         + QLatin1Char(exit.broken ? '#' : exit.closed ? '[' : '(')
+                         + QLatin1Char(exit.broken   ? '#'
+                                       : exit.closed ? '['
+                                                     : '(')
                          + (exit.door ? QString{} : QStringLiteral("?")));
         }
         return parts.join(QLatin1Char(' '));
@@ -560,13 +883,12 @@ void TestRefusedDoors::gmcpExitsTest()
     // help gmcp_room: exits is an object keyed n e s w u d; each has optional name, flags, id;
     // flags are broken, climb-down, climb-up, closed, hidden, road, sundeath, sunny, trail,
     // water; in Room.UpdateExits "If an exit is removed, its value becomes false".
-    const RoomExitsInfo info = roomInfo(
-        R"({"id":5988992,"name":"Backroom","exits":{)"
-        R"("w":{"id":12925987,"name":"Door","flags":["closed"]},)"
-        R"("n":{"id":7,"flags":["road"]},)"
-        R"("u":{"id":8,"name":"hatch","flags":["broken","hidden"]},)"
-        R"("d":{"id":9,"name":"exit"},)"
-        R"("x":{"name":"nothing"}}})");
+    const RoomExitsInfo info = roomInfo(R"({"id":5988992,"name":"Backroom","exits":{)"
+                                        R"("w":{"id":12925987,"name":"Door","flags":["closed"]},)"
+                                        R"("n":{"id":7,"flags":["road"]},)"
+                                        R"("u":{"id":8,"name":"hatch","flags":["broken","hidden"]},)"
+                                        R"("d":{"id":9,"name":"exit"},)"
+                                        R"("x":{"name":"nothing"}}})");
     QCOMPARE(info.room, std::optional<int64_t>{5988992});
     QCOMPARE(info.exits.size(), size_t{4});
     QCOMPARE(info.exits[0], (DoorExit{QStringLiteral("n"), true, false, QString{}, false, false}));
@@ -608,10 +930,12 @@ void TestRefusedDoors::aimTest()
         {"bash exit n", "bash", "exit", "n", "log-2005.11.17-17.17.33.txt:117926"},
         {"use rock exit e", "use", "exit", "e", "log-2005.10.04-03.05.23.txt:46520"},
         {"use rock cliff u", "use", "cliff", "u", "action-rules.md 1.6 (3 times)"},
-        {"cast normal 'burning hands' stonedoor", "cast", "stonedoor", "",
+        {"cast normal 'burning hands' stonedoor",
+         "cast",
+         "stonedoor",
+         "",
          "log-2005.09.21-01.39.48.txt:26014"},
-        {"cast normal 'burning hands' door", "cast", "door", "",
-         "log-2005.11.02-01.27.58.txt:23473"},
+        {"cast normal 'burning hands' door", "cast", "door", "", "log-2005.11.02-01.27.58.txt:23473"},
         {"cast normal 'block door' exit e", "cast", "exit", "e", "action-rules.md 1.6"},
         {"l s", "look", "", "s", "log-2006.01.04-22.01.05.txt:20040"},
         {"look west", "look", "", "w", "the long form of `l w`"},
@@ -623,8 +947,16 @@ void TestRefusedDoors::aimTest()
         QVERIFY2(aim->word == QString::fromLatin1(c.word), c.input);
         QVERIFY2(aim->dir == QString::fromLatin1(c.dir), c.input);
     }
-    for (const char *const input : {"look", "l", "look in chest", "l orc", "north", "kill orc",
-                                    "cast 'armour'", "open", "use rock", "say open exit e"}) {
+    for (const char *const input : {"look",
+                                    "l",
+                                    "look in chest",
+                                    "l orc",
+                                    "north",
+                                    "kill orc",
+                                    "cast 'armour'",
+                                    "open",
+                                    "use rock",
+                                    "say open exit e"}) {
         QVERIFY2(!parseDoorAim(QString::fromLatin1(input)).has_value(), input);
     }
 }
@@ -651,11 +983,8 @@ void TestRefusedDoors::roomInfoTest()
                  T0 + 2)),
              QStringLiteral("(no change)"));
     // Room.UpdateExits: only what changed; `since` moves with the state.
-    const auto opened
-        = tracker.receiveUpdateExits(parseExitsObject(QJsonDocument::fromJson(
-                                                          R"({"w":{"name":"gate"}})")
-                                                          .object()),
-                                     T0 + 9);
+    const auto opened = tracker.receiveUpdateExits(
+        parseExitsObject(QJsonDocument::fromJson(R"({"w":{"name":"gate"}})").object()), T0 + 9);
     QCOMPARE(show(opened), QStringLiteral("e:door:open w:gate:open u:hatch:broken"));
     QCOMPARE(opened->doors[1].since, T0 + 9);
     QCOMPARE(opened->doors[0].since, T0 + 1);
@@ -665,9 +994,11 @@ void TestRefusedDoors::roomInfoTest()
                                              T0 + 10)),
              QStringLiteral("e:door:open w:gate:open"));
     // The exits line agrees: nothing new. One that differs is taken.
-    QCOMPARE(show(tracker.receiveExitsLine(QStringLiteral("Exits: (east), south, (west)."), T0 + 11)),
+    QCOMPARE(show(tracker.receiveExitsLine(QStringLiteral("Exits: (east), south, (west)."),
+                                           T0 + 11)),
              QStringLiteral("(no change)"));
-    QCOMPARE(show(tracker.receiveExitsLine(QStringLiteral("Exits: [east], south, (west)."), T0 + 12)),
+    QCOMPARE(show(tracker.receiveExitsLine(QStringLiteral("Exits: [east], south, (west)."),
+                                           T0 + 12)),
              QStringLiteral("e:door:closed w:gate:open"));
     // The next room has none: one empty message, and then silence.
     const auto left = tracker.receiveRoomInfo(roomInfo(R"({"id":3,"exits":{"n":{"id":2}}})"),
@@ -733,10 +1064,11 @@ void TestRefusedDoors::repliesTest()
                  T0 + 10)),
              QStringLiteral("(no change)"));
     // In a room with two doors a bare `open exit` does not say which.
-    std::ignore = tracker.receiveRoomInfo(
-        roomInfo(R"({"id":5,"exits":{"e":{"name":"gate","flags":["closed"]},)"
-                 R"("w":{"name":"door","flags":["closed"]}}})"),
-        T0 + 20);
+    std::ignore
+        = tracker.receiveRoomInfo(roomInfo(
+                                      R"({"id":5,"exits":{"e":{"name":"gate","flags":["closed"]},)"
+                                      R"("w":{"name":"door","flags":["closed"]}}})"),
+                                  T0 + 20);
     QCOMPARE(show(tracker.receiveDoorReply(
                  reply(A::OPEN, "exit", "", R::LOCKED, "It seems to be locked."), T0 + 21)),
              QStringLiteral("(no change)"));
@@ -828,7 +1160,9 @@ void TestRefusedDoors::iceMoundTest()
                                     QString{},
                                     T0 + 1)),
              QStringLiteral("(no change)"));
-    QCOMPARE(show(other.receiveLine(QStringLiteral("Some of the ice melts down."), QString{}, T0 + 1)),
+    QCOMPARE(show(other.receiveLine(QStringLiteral("Some of the ice melts down."),
+                                    QString{},
+                                    T0 + 1)),
              QStringLiteral("d::iced"));
     QCOMPARE(show(other.receiveLine(QStringLiteral("The ice layer is completely molten!"),
                                     QString{},
@@ -861,7 +1195,8 @@ void TestRefusedDoors::rockTest()
     QCOMPARE(line("You get a twisted rock fragment from a leather backpack.", T0 + 2),
              QStringLiteral("(no change)"));
     tracker.receivePrompt();
-    QCOMPARE(line("As you throw a twisted rock fragment at the door, there is an explosion.", T0 + 3),
+    QCOMPARE(line("As you throw a twisted rock fragment at the door, there is an explosion.",
+                  T0 + 3),
              QStringLiteral("(no change)"));
     // After a rock the blur does not mean blocked: the door opened (:46530-46533).
     QCOMPARE(line("The door seems to blur for a while.", T0 + 3), QStringLiteral("e:door:unknown"));
@@ -931,10 +1266,10 @@ void TestRefusedDoors::blockTest()
              QStringLiteral("(no change)"));
     // log-2005.10.27-01.19.35.txt:7114: a break door that the block held off.
     RoomDoorTracker held;
-    QCOMPARE(show(held.receiveLine(
-                 QStringLiteral("The will blocking the trapdoor resisted your spell."),
-                 QString{},
-                 T0)),
+    QCOMPARE(show(held.receiveLine(QStringLiteral(
+                                       "The will blocking the trapdoor resisted your spell."),
+                                   QString{},
+                                   T0)),
              QStringLiteral(":trapdoor:blocked"));
     // The block spell cast at a door by its name, with no side known: an entry without one.
     RoomDoorTracker named;
@@ -951,8 +1286,9 @@ void TestRefusedDoors::bashAndBreakTest()
     RoomDoorTracker tracker;
     std::ignore = tracker.receiveRoomInfo(roomInfo(R"({"id":91,"exits":{"s":{"id":90}}})"), T0);
     tracker.receiveCommand(QStringLiteral("bash exit n"));
-    QCOMPARE(show(tracker.receiveLine(
-                 QStringLiteral("The irondoor gave away under the pressure."), QString{}, T0 + 1)),
+    QCOMPARE(show(tracker.receiveLine(QStringLiteral("The irondoor gave away under the pressure."),
+                                      QString{},
+                                      T0 + 1)),
              QStringLiteral("n:irondoor:broken"));
     // log-2006.02.06-18.58.18.txt:3237-3238: Stolb's bash. No side is known for it.
     RoomDoorTracker other;
@@ -964,8 +1300,10 @@ void TestRefusedDoors::bashAndBreakTest()
              QStringLiteral(":door:broken"));
     // log-2005.12.19-20.51.29.txt:165354-165359: Kazadoe's break door at the gate.
     RoomDoorTracker lit;
-    std::ignore = lit.receiveRoomInfo(
-        roomInfo(R"({"id":92,"exits":{"e":{"name":"gate","flags":["closed"]}}})"), T0);
+    std::ignore
+        = lit.receiveRoomInfo(roomInfo(
+                                  R"({"id":92,"exits":{"e":{"name":"gate","flags":["closed"]}}})"),
+                              T0);
     QCOMPARE(show(lit.receiveLine(QStringLiteral("The gate is filled with a bright light."),
                                   QString{},
                                   T0 + 1)),
@@ -1003,7 +1341,9 @@ void TestRefusedDoors::movesAndLooksTest()
                                       T0 + 4)),
              QStringLiteral("e:gate:closed s:hangingbranch:closed d:stonedoor:locked"));
     // :20906 "The hangingbranch is open.", with no look before it: the name is known by now.
-    QCOMPARE(show(tracker.receiveLine(QStringLiteral("The hangingbranch is open."), QString{}, T0 + 5)),
+    QCOMPARE(show(tracker.receiveLine(QStringLiteral("The hangingbranch is open."),
+                                      QString{},
+                                      T0 + 5)),
              QStringLiteral("e:gate:closed s:hangingbranch:open d:stonedoor:locked"));
     // A chest's line of the same shape, with no look at a side before it, is no door.
     QCOMPARE(show(tracker.receiveLine(QStringLiteral("The chest is closed."), QString{}, T0 + 6)),
@@ -1026,8 +1366,10 @@ void TestRefusedDoors::othersTest()
         return show(tracker.receiveLine(QString::fromUtf8(text), QString{}, now));
     };
     // log-2005.08.31-14.00.43.txt:1746-1747, :1761
-    QCOMPARE(line("A brown-skinned orc unlocks the irondoor.", T0 + 1), QStringLiteral("(no change)"));
-    QCOMPARE(line("A brown-skinned orc opens the irondoor.", T0 + 2), QStringLiteral("n:irondoor:open"));
+    QCOMPARE(line("A brown-skinned orc unlocks the irondoor.", T0 + 1),
+             QStringLiteral("(no change)"));
+    QCOMPARE(line("A brown-skinned orc opens the irondoor.", T0 + 2),
+             QStringLiteral("n:irondoor:open"));
     QCOMPARE(line("The irondoor closes quietly.", T0 + 3), QStringLiteral("n:irondoor:closed"));
     // log-2005.09.05-19.23.16.txt:11151 (the wording), and then its unlocking.
     QCOMPARE(line("Gumak the Uruk-hai locks the irondoor.", T0 + 4),
@@ -1041,19 +1383,27 @@ void TestRefusedDoors::othersTest()
              QStringLiteral("n:irondoor:closed"));
     // Who did it (mume3d TODO G.3): the far side, the door itself, somebody here.
     {
-        const auto far = tracker.receiveLine(QStringLiteral("The irondoor is opened from the other side."),
-                                             QString{}, T0 + 7);
+        const auto far = tracker.receiveLine(QStringLiteral(
+                                                 "The irondoor is opened from the other side."),
+                                             QString{},
+                                             T0 + 7);
         QVERIFY(far.has_value());
         QCOMPARE(far->doors.front().by, QStringLiteral("other side"));
-        const auto quiet = tracker.receiveLine(QStringLiteral("The irondoor closes quietly."), QString{}, T0 + 7);
+        const auto quiet = tracker.receiveLine(QStringLiteral("The irondoor closes quietly."),
+                                               QString{},
+                                               T0 + 7);
         QVERIFY(quiet.has_value());
         QCOMPARE(quiet->doors.front().by, QStringLiteral("itself"));
-        const auto orc = tracker.receiveLine(QStringLiteral("A brown-skinned orc opens the irondoor."),
-                                             QString{}, T0 + 7);
+        const auto orc = tracker.receiveLine(QStringLiteral(
+                                                 "A brown-skinned orc opens the irondoor."),
+                                             QString{},
+                                             T0 + 7);
         QVERIFY(orc.has_value());
         QCOMPARE(orc->doors.front().by, QStringLiteral("A brown-skinned orc"));
-        std::ignore = tracker.receiveLine(QStringLiteral("The irondoor is closed from the other side."),
-                                          QString{}, T0 + 7);
+        std::ignore = tracker.receiveLine(QStringLiteral(
+                                              "The irondoor is closed from the other side."),
+                                          QString{},
+                                          T0 + 7);
     }
     // A chest is opened in the same words, and is no door.
     QCOMPARE(line("Stolb opens the chest.", T0 + 8), QStringLiteral("(no change)"));
@@ -1114,8 +1464,9 @@ void TestRefusedDoors::roomChangeTest()
     RoomDoorTracker tracker;
     const char *const room = R"({"id":2,"exits":{"e":{"name":"gate","flags":["closed"]}}})";
     std::ignore = tracker.receiveRoomInfo(roomInfo(room), T0);
-    std::ignore = tracker.receiveDoorReply(
-        reply(A::OPEN, "exit", "e", R::LOCKED, "It seems to be locked."), T0 + 1);
+    std::ignore
+        = tracker.receiveDoorReply(reply(A::OPEN, "exit", "e", R::LOCKED, "It seems to be locked."),
+                                   T0 + 1);
     // The same room again keeps what was learnt; `since` does not move.
     QCOMPARE(show(tracker.receiveRoomInfo(roomInfo(room), T0 + 5)), QStringLiteral("(no change)"));
     QCOMPARE(show(tracker.current()), QStringLiteral("e:gate:locked"));
@@ -1128,10 +1479,11 @@ void TestRefusedDoors::roomChangeTest()
     QCOMPARE(next->doors[0].since, T0 + 6);
     // A command aimed in the old room does not explain a line in the new one.
     tracker.receiveCommand(QStringLiteral("open exit e"));
-    const auto third = tracker.receiveRoomInfo(
-        roomInfo(R"({"id":4,"exits":{"e":{"name":"gate","flags":["closed"]},)"
-                 R"("w":{"name":"door","flags":["closed"]}}})"),
-        T0 + 7);
+    const auto third
+        = tracker.receiveRoomInfo(roomInfo(
+                                      R"({"id":4,"exits":{"e":{"name":"gate","flags":["closed"]},)"
+                                      R"("w":{"name":"door","flags":["closed"]}}})"),
+                                  T0 + 7);
     QCOMPARE(show(third), QStringLiteral("e:gate:closed w:door:closed"));
     QCOMPARE(show(tracker.receiveLine(
                  QStringLiteral("The ice layer is too thick and prevents you from reaching it."),
@@ -1147,7 +1499,8 @@ void TestRefusedDoors::roomChangeTest()
     // reset() forgets it all, and what was sent: the next room with a door is told again.
     tracker.reset();
     QVERIFY(tracker.current().doors.empty());
-    QCOMPARE(show(tracker.receiveRoomInfo(roomInfo(room), T0 + 20)), QStringLiteral("e:gate:closed"));
+    QCOMPARE(show(tracker.receiveRoomInfo(roomInfo(room), T0 + 20)),
+             QStringLiteral("e:gate:closed"));
 }
 
 QTEST_MAIN(TestRefusedDoors)

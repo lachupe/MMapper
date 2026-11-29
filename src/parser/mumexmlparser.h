@@ -18,6 +18,7 @@
 #include "CharRefused.h"
 #include "ChunkFrame.h"
 #include "CombatLines.h"
+#include "CommGroup.h"
 #include "ContainerLines.h"
 #include "ExitLooks.h"
 #include "ItemLines.h"
@@ -25,7 +26,6 @@
 #include "LineReader.h"
 #include "LineTags.h"
 #include "LoginLines.h"
-#include "CommGroup.h"
 #include "RoomContents.h"
 #include "RoomDoors.h"
 #include "RoomSocial.h"
@@ -43,11 +43,8 @@
 #include <QtCore>
 #include <QtGlobal>
 class GmcpMessage;
-class GroupManagerApi;
 class JsonObj;
-class MapData;
 class MumeClock;
-class ProxyParserApi;
 class QFile;
 class QObject;
 struct TelnetData;
@@ -135,13 +132,8 @@ private:
 
 private:
 public:
-    explicit MumeXmlParser(MapData &,
-                           MumeClock &,
-                           ProxyMudConnectionApi &,
-                           ProxyUserGmcpApi &,
-                           GroupManagerApi &,
+    explicit MumeXmlParser(MumeClock &,
                            GameObserver &,
-                           HotkeyManager &,
                            QObject *parent,
                            AbstractParserOutputs &outputs,
                            ParserCommonData &parserCommonData);
@@ -168,7 +160,6 @@ private:
     NODISCARD bool element(const QString &);
     void setMove(CommandEnum dir);
     void move();
-    void parseGmcpStatusVars(const JsonObj &obj);
     void parseGmcpCharVitals(const JsonObj &obj);
     void parseGmcpEventMoved(const JsonObj &obj);
     void parseGmcpRoomInfo(const JsonObj &obj);

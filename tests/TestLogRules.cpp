@@ -340,14 +340,13 @@ void TestLogRules::sunriseTest()
     unknown.outdoors = true;
     QCOMPARE(rules.classify(lineOf("The sun rises in the east."), unknown).priority, 3);
 
-    // Through the Log: the race from Char.StatusVars, outdoors from the map's flag.
+    // Through the Log: the race from Char.StatusVars, but outdoors came from the map's flag,
+    // and with no map it is never known, so a rule that asks for it does not match.
     std::vector<GmcpMessage> sent;
     ImportantLog log{[&sent](const GmcpMessage &msg) { sent.push_back(msg); }};
     log.loadDefaults(rulesDoc(R"([
         {"id":"d.sun.troll","text":"The sun rises in the east.",
          "when":{"race":["troll"],"outdoors":true},"priority":10,"route":"screen"}])"));
-    bool outdoors = true;
-    log.setOutdoors([&outdoors]() { return outdoors; });
     log.receiveGmcp(gmcp(R"(Char.StatusVars {"name":"Ugluk","race":"Troll"})"));
     LineFacts facts;
     facts.plain = QStringLiteral("The sun rises in the east.");
@@ -356,11 +355,6 @@ void TestLogRules::sunriseTest()
     log.receiveFacts(facts);
     log.receivePrompt();
     QCOMPARE(sent.size(), size_t{1});
-    QCOMPARE(payloadOf(sent.back())["priority"].toInt(), 10);
-    QCOMPARE(payloadOf(sent.back())["route"].toString(), QStringLiteral("screen"));
-    outdoors = false;
-    log.receiveFacts(facts);
-    log.receivePrompt();
     QCOMPARE(payloadOf(sent.back())["priority"].toInt(), 2);
 }
 

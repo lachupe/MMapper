@@ -12,7 +12,6 @@
 #include "../proxy/GmcpMessage.h"
 #include "CommandRunner.h"
 #include "FrontendLoginMemory.h"
-#include "FrontendMapIdentity.h"
 #include "FrontendMessages.h"
 #include "FrontendReplayState.h"
 #include "FrontendSession.h"
@@ -32,7 +31,6 @@
 
 class ConnectionListener;
 class GameObserver;
-class MapData;
 struct GroundState;
 struct ItemBlock;
 class MumeClock;
@@ -75,10 +73,9 @@ class QWebSocketServer;
 /// is told in MMapper.Terminal.Hidden.
 ///
 /// Subscribing brings a frontend up to date: its MMapper.Session.State, then the state MUME
-/// has described so far (see FrontendReplayCache), the game clock and the mapped position.
-/// Events -- terminal output, XML elements, combat events -- are not replayed. The session
-/// state is sent again whenever it changes, the loaded map's name, size and generation
-/// included, though the map is announced at most once a second.
+/// has described so far (see FrontendReplayCache), the game clock and the last position MUME
+/// reported. Events -- terminal output, XML elements, combat events -- are not replayed. The
+/// session state is sent again whenever it changes.
 ///
 /// A request that cannot be acted on is answered with MMapper.Session.Error rather than by
 /// closing the connection, so that a misbehaving frontend can be debugged. Its `code` is one
@@ -110,7 +107,6 @@ private:
 
 private:
     GameObserver &m_observer;
-    MapData &m_mapData;
     ConnectionListener &m_listener;
     QWebSocketServer *m_server = nullptr;
     std::vector<Client> m_clients;
@@ -152,10 +148,11 @@ private:
     /// The account being stored in the keychain, until it says it was.
     QString m_storingAccount;
 
-    /// The loaded map as MMapper.Session.State names it, and when it may next announce a change.
-    FrontendMapIdentity m_mapIdentity;
-    /// Runs while an announcement of the map is held back (FrontendMapIdentity::announceDelayMs).
-    QTimer m_sessionStateTimer;
+    /// The last MMapper.Map.Position, replayed to a frontend that subscribes later.
+    std::optional<GmcpMessage> m_position;
+    /// MUME's id of the room the last position named; it names the room of the packages that
+    /// follow (MMapper.Weather.Ground, MMapper.Room.Contents).
+    ServerRoomId m_serverRoomId = INVALID_SERVER_ROOMID;
 
     /// The game clock, for MMapper.Time.State. Null until setClock(); the moments themselves
     /// arrive on GameObserver::sig2_tick, but only the clock knows how far to trust them.
@@ -170,10 +167,7 @@ private:
     Signal2Lifetime m_lifetime;
 
 public:
-    explicit FrontendServer(GameObserver &observer,
-                            MapData &mapData,
-                            ConnectionListener &listener,
-                            QObject *parent);
+    explicit FrontendServer(GameObserver &observer, ConnectionListener &listener, QObject *parent);
     ~FrontendServer() final;
 
 public:
@@ -187,22 +181,9 @@ public:
     NODISCARD size_t clientCount() const { return m_clients.size(); }
 
 public:
-    /// Publishes MMapper.Map.Position. Connect this to Mmapper2PathMachine::sig_playerMoved
-    /// so that it follows MMapper's confirmed position rather than typed movement commands.
-    void onPlayerMoved(RoomId id);
-
-    /// A map was loaded, or a new empty one started: `mapGeneration` starts again at 0, and
-    /// MMapper.Session.State announces the map. MapData says nothing when it loads a map (its
-    /// signals are blocked meanwhile), so MainWindow calls this.
-    void onMapLoaded();
-
-    /// The map was saved: announces its new name, if the save gave it one.
-    void onMapSaved();
-
-    /// The map may have changed: counts the change in `mapGeneration` and announces it, at most
-    /// once per FrontendMapIdentity::ANNOUNCE_INTERVAL_MS. Driven by MapData::sig_onDataChanged;
-    /// public for a change made while MapData's signals were blocked.
-    void onMapChanged();
+    /// Publishes MMapper.Map.Position for where MUME says the player is, and keeps it for replay.
+    /// Driven by GameObserver::sig2_roomPosition; public so tests can drive it.
+    void onRoomPosition(const RoomPosition &position);
 
     /// Publishes MMapper.Weather.Ground for `ground`, naming the current room, and keeps it
     /// for replay. Driven by GameObserver::sig2_groundChanged; public so tests can drive it.
@@ -228,8 +209,7 @@ public:
 
 signals:
     void sig_log(const QString &mod, const QString &msg);
-    /// A frontend connected or disconnected; `count` is how many are attached now. MainWindow
-    /// pauses the map canvas while there is one (FrontendRenderPause).
+    /// A frontend connected or disconnected; `count` is how many are attached now.
     void sig_clientCountChanged(int count);
 
 private:
@@ -280,8 +260,5 @@ private:
     void updateViewerClaim();
     void publishSessionState();
     void publishCharAffects();
-    /// Publishes MMapper.Session.State once the map's announcement interval allows: on the next
-    /// turn of the event loop, or when the interval is over. Changes made meanwhile ride along.
-    void scheduleSessionState();
     void log(const QString &msg);
 };

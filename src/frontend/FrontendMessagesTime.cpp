@@ -4,8 +4,6 @@
 #include "../global/TextUtils.h"
 #include "../global/parserutils.h"
 #include "../map/ExitDirection.h"
-#include "../map/RoomFingerprint.h"
-#include "../map/coordinate.h"
 #include "../map/mmapper2room.h"
 #include "../map/roomid.h"
 #include "FrontendJson.h"
@@ -206,15 +204,15 @@ GmcpMessage makeWeatherEvent(const WeatherLine &line)
     return GmcpMessage{GmcpMessageTypeEnum::MMAPPER_WEATHER_EVENT, toGmcpJson(obj)};
 }
 
-GmcpMessage makeGroundState(const GroundState &state, const RoomHandle *const room)
+GmcpMessage makeGroundState(const GroundState &state, const ServerRoomId room)
 {
     QJsonObject obj;
     obj["snow"] = mmqt::toQStringUtf8(state.snow);
     obj["frost"] = mmqt::toQStringUtf8(state.frost);
     obj["ice"] = mmqt::toQStringUtf8(state.ice);
     obj["entered"] = state.entered;
-    if (room != nullptr && *room) {
-        obj["room"] = roomRef(*room);
+    if (room != INVALID_SERVER_ROOMID) {
+        obj["room"] = roomRef(room);
     }
     return GmcpMessage{GmcpMessageTypeEnum::MMAPPER_WEATHER_GROUND, toGmcpJson(obj)};
 }

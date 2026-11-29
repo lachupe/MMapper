@@ -110,7 +110,10 @@ void FrontendServer::registerPublishers()
         publish(makeAccountChars(chars));
     });
 
-    // Snapshots built from the map and the item readers (see FrontendServer.h).
+    // Where MUME says the player is, then the snapshots built from the room display and the
+    // item readers (see FrontendServer.h).
+    o.sig2_roomPosition.connect(m_lifetime,
+                                [this](const RoomPosition &position) { onRoomPosition(position); });
     o.sig2_groundChanged.connect(m_lifetime,
                                  [this](const GroundState &ground) { onGroundChanged(ground); });
     o.sig2_roomContents.connect(m_lifetime, [this](const RoomContentsSnapshot &contents) {
@@ -182,6 +185,9 @@ void FrontendServer::registerSessionHandlers()
         // A new game session invalidates everything we cached from the previous one.
         m_replay.clear(ReplayScopeEnum::ACCOUNT);
         m_replay.setInVoid(false);
+        // The last connection's position names no room anyone stands in now.
+        m_position.reset();
+        m_serverRoomId = INVALID_SERVER_ROOMID;
         m_importantLog.reset();
         m_charAffects.reset();
         m_charNeeds.reset();

@@ -38,7 +38,8 @@ void TestLogLines::logLinesTest()
     for (const QString &line : missed) {
         qInfo().noquote() << "  " << line;
     }
-    QVERIFY2(missed.isEmpty(), qPrintable(QStringLiteral("%1 log lines not read").arg(missed.size())));
+    QVERIFY2(missed.isEmpty(),
+             qPrintable(QStringLiteral("%1 log lines not read").arg(missed.size())));
 }
 
 QTEST_MAIN(TestLogLines)

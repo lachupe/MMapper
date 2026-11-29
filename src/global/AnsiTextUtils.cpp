@@ -968,12 +968,6 @@ Color toColor(const AnsiColor16Enum ansi)
 #undef X_CASE
 }
 
-QColor mmqt::toQColor(const AnsiColor16Enum ansi)
-{
-    const Color color = ::toColor(ansi);
-    return static_cast<QColor>(color);
-}
-
 std::string_view to_string_view(const AnsiColor16Enum color)
 {
 #define X_CASE(n, lower, UPPER) \
@@ -1063,51 +1057,6 @@ AnsiColorRGB toAnsiColorRGB(const AnsiColor256 ansiColor)
 
     const auto e = lookup(ansi);
     return toAnsiColorRGB(e);
-}
-
-QColor mmqt::ansi256toRgb(const int ansi)
-{
-    if (ansi < 0 || ansi > 255) {
-        assert(false);
-        return mmqt::toQColor(AnsiColor16Enum::RED);
-    }
-    const AnsiColor256 c256{static_cast<uint8_t>(ansi & 0xFF)};
-    const AnsiColorRGB c = ::toAnsiColorRGB(c256);
-    return QColor{c.r, c.g, c.b};
-}
-
-QColor mmqt::decodeColor(const AnsiColorRGB var)
-{
-    return QColor::fromRgb(var.r, var.g, var.b);
-}
-
-QColor mmqt::decodeColor(AnsiColor256 var, const bool intense)
-{
-    if (var.color < 8 && intense) {
-        var.color += 8;
-    }
-
-    return mmqt::ansi256toRgb(var.color);
-}
-
-QColor mmqt::decodeColor(const AnsiColorVariant var, const QColor defaultColor, const bool intense)
-{
-    if (var.hasRGB()) {
-        return mmqt::decodeColor(var.getRGB());
-    }
-
-    if (var.has256()) {
-        return mmqt::decodeColor(var.get256(), intense);
-    }
-
-    return defaultColor;
-}
-
-void mmqt::reverseInPlace(QColor &color)
-{
-    color.setRed(255 - color.red());
-    color.setGreen(255 - color.green());
-    color.setBlue(255 - color.blue());
 }
 
 int rgbToAnsi256(int r, int g, int b)
@@ -1246,40 +1195,6 @@ AnsiColor256 toAnsiColor256(const AnsiColorRGB c)
 }
 
 // REVISIT: do we weant a version that writes to an ostream?
-NODISCARD static std::string rgbToAnsi256String(const Color c, const AnsiColor16LocationEnum type)
-{
-    const AnsiColorRGB ansiRgb = toAnsiColorRGB(c);
-
-    RawAnsi raw;
-    switch (type) {
-    case AnsiColor16LocationEnum::Foreground:
-        raw.fg = ansiRgb;
-        break;
-    case AnsiColor16LocationEnum::Background:
-        const auto hasWhiteText = (textColor(c) == Colors::white);
-        raw.fg = AnsiColorVariant{hasWhiteText ? AnsiColor16Enum::white : AnsiColor16Enum::black};
-        raw.bg = ansiRgb;
-        break;
-    }
-
-    // note: Can change the support flags to allow ITU color,
-    // and can even output as 24-bit ANSI.
-    AnsiString str = ansi_string(ANSI_COLOR_SUPPORT_256, raw);
-    const auto &s = str.getStdString();
-    assert(!s.empty());
-    assert(s.front() == C_ESC);
-    return s.substr(1);
-}
-
-QString mmqt::rgbToAnsi256String(const QColor &qrgb, const AnsiColor16LocationEnum type)
-{
-    const auto rgb = static_cast<Color>(qrgb);
-    assert(static_cast<int>(rgb.getRed()) == qrgb.red());
-    assert(static_cast<int>(rgb.getGreen()) == qrgb.green());
-    assert(static_cast<int>(rgb.getBlue()) == qrgb.blue());
-    return toQStringUtf8(::rgbToAnsi256String(rgb, type));
-}
-
 NODISCARD static AnsiColor16Enum getClosestMatchInColorSpace(const AnsiColorRGB rgb)
 {
     struct NODISCARD Table final
@@ -1301,66 +1216,6 @@ NODISCARD static AnsiColor16Enum getClosestMatchInColorSpace(const AnsiColorRGB 
         }
 
     private:
-        struct NODISCARD HSL final
-        {
-            int h = -1;
-            int s = 0;
-            int l = 0;
-
-            explicit HSL(const int _h, const int _s, const int _l)
-                : h{_h}
-                , s{_s}
-                , l{_l}
-            {
-                assert(isClamped(h, -1, 359) && isClamped(s, 0, 255) && isClamped(l, 0, 255));
-            }
-
-            NODISCARD bool hasHue() const { return h >= 0; }
-        };
-
-        NODISCARD static float distSquaredHSL(const HSL &a, const HSL &b)
-        {
-            static auto toFloat255 = [](int x) {
-                assert(isClamped(x, 0, 255));
-                return static_cast<float>(x) / 255;
-            };
-            static auto hueSat = [](const HSL &hsl) -> glm::vec2 {
-                if (!hsl.hasHue()) {
-                    return glm::vec2{0.f, 0.f};
-                }
-                assert(isClamped(hsl.h, 0, 359));
-                const auto deg = static_cast<float>(hsl.h);
-                const auto rad = glm::radians(deg);
-                const auto result = toFloat255(hsl.s) * glm::vec2{glm::cos(rad), glm::sin(rad)};
-                return result;
-            };
-
-            // note that hue wraps, so we'll use circular arithmetic,
-            // where 180 degrees is the greatest difference.
-            const auto hueDiffSat2 = glm::distance(hueSat(a), hueSat(b));
-            assert(isClamped(hueDiffSat2, 0.f, 2.f));
-
-            return 0.5f * hueDiffSat2                                 //
-                   + glm::distance(toFloat255(a.l), toFloat255(b.l)); //
-        }
-
-        NODISCARD static float distSquaredHSL(const AnsiColorRGB a, const AnsiColorRGB b)
-        {
-            auto toHsl = [](const AnsiColorRGB x) -> HSL {
-                int h = 0;
-                int s = 0;
-                int l = 0;
-                const Color c = Color(x.r, x.g, x.b);
-                const QColor qc = static_cast<QColor>(c);
-                qc.getHsl(&h, &s, &l);
-                return HSL{h, s, l};
-            };
-            const HSL &hsla = toHsl(a);
-            const HSL &hslb = toHsl(b);
-            auto dist2 = distSquaredHSL(hsla, hslb);
-            return dist2;
-        }
-
         NODISCARD static float distSquaredRGBlinear(const AnsiColorRGB a, const AnsiColorRGB b)
         {
             auto rgbvec = [](AnsiColorRGB x) -> glm::vec3 {
@@ -1396,85 +1251,50 @@ NODISCARD static AnsiColor16Enum getClosestMatchInColorSpace(const AnsiColorRGB 
             // at some point as we walk the greyscale values, unless BLACK or white
             // is somehow closer than all of the other colors.
 
-            if ((false)) {
-                // This method seems "worse" because it chooses colors that are
-                // imperceptibly different than black (e.g. {1,0,0}) as the full color.
+            // NOTE: our green (78, 154, 6) shows up on the yellow axis
+            // because it has a very large red component,
+            //
+            // and our BLUE(114, 159, 207) shows up on the cyan axis
+            // because it has a very large green component.
 
-                //    On the black-red axis ...
-                //    ... AnsiColorRGB{0, 0, 0} becomes black
-                //    ... AnsiColorRGB{1, 0, 0} becomes red
-                //    On the black-green axis ...
-                //    ... AnsiColorRGB{0, 0, 0} becomes black
-                //    ... AnsiColorRGB{0, 1, 0} becomes green
-                //    ... AnsiColorRGB{0, 222, 0} becomes GREEN
-                //    On the black-yellow axis ...
-                //    ... AnsiColorRGB{0, 0, 0} becomes black
-                //    ... AnsiColorRGB{1, 1, 0} becomes yellow
-                //    ... AnsiColorRGB{254, 254, 0} becomes YELLOW
-                //    On the black-blue axis ...
-                //    ... AnsiColorRGB{0, 0, 0} becomes black
-                //    ... AnsiColorRGB{0, 0, 114} becomes blue
-                //    On the black-magenta axis ...
-                //    ... AnsiColorRGB{0, 0, 0} becomes black
-                //    ... AnsiColorRGB{122, 0, 122} becomes magenta
-                //    ... AnsiColorRGB{250, 0, 250} becomes MAGENTA
-                //    On the black-cyan axis ...
-                //    ... AnsiColorRGB{0, 0, 0} becomes black
-                //    ... AnsiColorRGB{0, 1, 1} becomes cyan
-                //    ... AnsiColorRGB{0, 242, 242} becomes CYAN
-                //    On the black-white axis ...
-                //    ... AnsiColorRGB{0, 0, 0} becomes black
-                //    ... AnsiColorRGB{64, 64, 64} becomes BLACK
-                //    ... AnsiColorRGB{130, 130, 130} becomes MAGENTA
-                //    ... AnsiColorRGB{173, 173, 173} becomes white
-                //    ... AnsiColorRGB{222, 222, 222} becomes WHITE
-                return distSquaredHSL(a, b);
-            } else {
-                // NOTE: our green (78, 154, 6) shows up on the yellow axis
-                // because it has a very large red component,
-                //
-                // and our BLUE(114, 159, 207) shows up on the cyan axis
-                // because it has a very large green component.
-
-                //    On the black-red axis ...
-                //    ... AnsiColorRGB{0, 0, 0} becomes black
-                //    ... AnsiColorRGB{116, 0, 0} becomes BLACK
-                //    ... AnsiColorRGB{152, 0, 0} becomes red
-                //    ... AnsiColorRGB{223, 0, 0} becomes RED
-                //    On the black-green axis ...
-                //    ... AnsiColorRGB{0, 0, 0} becomes black
-                //    ... AnsiColorRGB{0, 118, 0} becomes green
-                //    ... AnsiColorRGB{0, 209, 0} becomes GREEN
-                //    On the black-yellow axis ...
-                //    ... AnsiColorRGB{0, 0, 0} becomes black
-                //    ... AnsiColorRGB{83, 83, 0} becomes BLACK
-                //    ... AnsiColorRGB{122, 122, 0} becomes green
-                //    ... AnsiColorRGB{150, 150, 0} becomes yellow
-                //    ... AnsiColorRGB{214, 214, 0} becomes YELLOW
-                //    On the black-blue axis ...
-                //    ... AnsiColorRGB{0, 0, 0} becomes black
-                //    ... AnsiColorRGB{0, 0, 131} becomes blue
-                //    ... AnsiColorRGB{0, 0, 239} becomes BLUE
-                //    On the black-magenta axis ...
-                //    ... AnsiColorRGB{0, 0, 0} becomes black
-                //    ... AnsiColorRGB{87, 0, 87} becomes BLACK
-                //    ... AnsiColorRGB{102, 0, 102} becomes magenta
-                //    ... AnsiColorRGB{160, 0, 160} becomes MAGENTA
-                //    On the black-cyan axis ...
-                //    ... AnsiColorRGB{0, 0, 0} becomes black
-                //    ... AnsiColorRGB{0, 88, 88} becomes BLACK
-                //    ... AnsiColorRGB{0, 121, 121} becomes cyan
-                //    ... AnsiColorRGB{0, 191, 191} becomes BLUE
-                //    ... AnsiColorRGB{0, 195, 195} becomes CYAN
-                //    On the black-white axis ...
-                //    ... AnsiColorRGB{0, 0, 0} becomes black
-                //    ... AnsiColorRGB{70, 70, 70} becomes BLACK
-                //    ... AnsiColorRGB{106, 106, 106} becomes magenta
-                //    ... AnsiColorRGB{139, 139, 139} becomes MAGENTA
-                //    ... AnsiColorRGB{184, 184, 184} becomes white
-                //    ... AnsiColorRGB{225, 225, 225} becomes WHITE
-                return distSquaredRGBlinear(a, b);
-            }
+            //    On the black-red axis ...
+            //    ... AnsiColorRGB{0, 0, 0} becomes black
+            //    ... AnsiColorRGB{116, 0, 0} becomes BLACK
+            //    ... AnsiColorRGB{152, 0, 0} becomes red
+            //    ... AnsiColorRGB{223, 0, 0} becomes RED
+            //    On the black-green axis ...
+            //    ... AnsiColorRGB{0, 0, 0} becomes black
+            //    ... AnsiColorRGB{0, 118, 0} becomes green
+            //    ... AnsiColorRGB{0, 209, 0} becomes GREEN
+            //    On the black-yellow axis ...
+            //    ... AnsiColorRGB{0, 0, 0} becomes black
+            //    ... AnsiColorRGB{83, 83, 0} becomes BLACK
+            //    ... AnsiColorRGB{122, 122, 0} becomes green
+            //    ... AnsiColorRGB{150, 150, 0} becomes yellow
+            //    ... AnsiColorRGB{214, 214, 0} becomes YELLOW
+            //    On the black-blue axis ...
+            //    ... AnsiColorRGB{0, 0, 0} becomes black
+            //    ... AnsiColorRGB{0, 0, 131} becomes blue
+            //    ... AnsiColorRGB{0, 0, 239} becomes BLUE
+            //    On the black-magenta axis ...
+            //    ... AnsiColorRGB{0, 0, 0} becomes black
+            //    ... AnsiColorRGB{87, 0, 87} becomes BLACK
+            //    ... AnsiColorRGB{102, 0, 102} becomes magenta
+            //    ... AnsiColorRGB{160, 0, 160} becomes MAGENTA
+            //    On the black-cyan axis ...
+            //    ... AnsiColorRGB{0, 0, 0} becomes black
+            //    ... AnsiColorRGB{0, 88, 88} becomes BLACK
+            //    ... AnsiColorRGB{0, 121, 121} becomes cyan
+            //    ... AnsiColorRGB{0, 191, 191} becomes BLUE
+            //    ... AnsiColorRGB{0, 195, 195} becomes CYAN
+            //    On the black-white axis ...
+            //    ... AnsiColorRGB{0, 0, 0} becomes black
+            //    ... AnsiColorRGB{70, 70, 70} becomes BLACK
+            //    ... AnsiColorRGB{106, 106, 106} becomes magenta
+            //    ... AnsiColorRGB{139, 139, 139} becomes MAGENTA
+            //    ... AnsiColorRGB{184, 184, 184} becomes white
+            //    ... AnsiColorRGB{225, 225, 225} becomes WHITE
+            return distSquaredRGBlinear(a, b);
         }
 
     public:

@@ -43,7 +43,8 @@ struct NODISCARD LogContext final
     bool inFight = false;
     /// Someone else is in the player's group.
     bool grouped = false;
-    /// The current room is not no-sundeath (MMapper's map flag).
+    /// The current room is not no-sundeath. That was the map's flag; with no map it is never
+    /// known, and ImportantLog leaves it false.
     bool outdoors = false;
     /// The player's race as Char.StatusVars gave it, lower case; empty until it did.
     QString race;

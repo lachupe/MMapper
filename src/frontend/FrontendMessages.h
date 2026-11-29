@@ -5,7 +5,7 @@
 #include "../clock/mumeclock.h"
 #include "../clock/mumemoment.h"
 #include "../global/macros.h"
-#include "../map/RoomHandle.h"
+#include "../map/roomid.h"
 #include "../observer/gameobserver.h"
 #include "../parser/AccountLines.h"
 #include "../parser/CharAffects.h"
@@ -15,14 +15,15 @@
 #include "../parser/CharNeeds.h"
 #include "../parser/CharRefused.h"
 #include "../parser/CombatLines.h"
+#include "../parser/CommGroup.h"
 #include "../parser/ContainerLines.h"
 #include "../parser/ExitLooks.h"
 #include "../parser/GameStateLines.h"
 #include "../parser/ItemLines.h"
 #include "../parser/LoginLines.h"
-#include "../parser/CommGroup.h"
 #include "../parser/RoomContents.h"
 #include "../parser/RoomDoors.h"
+#include "../parser/RoomPosition.h"
 #include "../parser/RoomSocial.h"
 #include "../parser/SendToUserSourceEnum.h"
 #include "../parser/WeatherLines.h"
@@ -94,26 +95,11 @@ NODISCARD GmcpMessage makeTerminalOutput(SendToUserSourceEnum source,
                                          const QString &text,
                                          bool goAhead);
 
-/// The map MMapper has loaded, as MMapper.Session.State names it.
-struct NODISCARD MapIdentity final
-{
-    /// The map file's name without its directory, or empty for a map never loaded or saved.
-    QString name;
-    /// How many rooms it has.
-    qint64 rooms = 0;
-    /// 0 when the map was loaded (or a new one started), and one more for each change since.
-    qint64 generation = 0;
-};
-
 /// MMapper.Session.State — MMapper's own connection state, distinct from character state.
 ///
 /// `role` is "driving" for the frontend that owns MMapper's single downstream session and
 /// may therefore send input, and "observing" for one watching a session another client
 /// owns. It is per-connection: two frontends attached at once see different values.
-///
-/// `mapName`, `mapRooms` and `mapGeneration` name the loaded map, so that a frontend reading
-/// its own export of a map can notice when that is not the map MMapper is using, or no longer
-/// matches it; `mapLoaded` is true when the map has any rooms.
 ///
 /// `game` says whether a character is in the game: "playing", "rented" (rent or camp rent),
 /// "quit", "menu" (MUME's account menu or login prompt, no rent or quit seen before it), "void"
@@ -149,7 +135,6 @@ struct NODISCARD MapIdentity final
 /// is there only when remembering cannot be done or failed: "no keychain" in a build without
 /// QtKeychain, or the keychain's own error.
 NODISCARD GmcpMessage makeSessionState(bool upstreamConnected,
-                                       const MapIdentity &map,
                                        bool echo,
                                        bool driving,
                                        GameStateEnum game = GameStateEnum::UNKNOWN,
@@ -164,32 +149,15 @@ NODISCARD GmcpMessage makeSessionState(bool upstreamConnected,
 /// debugged rather than merely disconnected.
 NODISCARD GmcpMessage makeError(const QString &code, const QString &message);
 
-/// MMapper.Map.Position — the room MMapper currently believes the player occupies.
+/// MMapper.Map.Position -- where MUME says the player is, at the end of each room display.
 ///
-/// Carries all three room identities, because they are not interchangeable:
-///
-///   serverId   MUME's own id, from GMCP Room.Info. Globally stable, and the preferred
-///              key, but omitted entirely when MUME did not supply one.
-///   externalId MMapper's persistent id within the current map file. Always present, and
-///              the correct fallback key when serverId is absent.
-///   id         A session-local handle. Valid only for this connection; it changes when
-///              the map is reloaded, so clients must never persist it.
-///
-/// `fingerprint` is a hash of what the room shows (see RoomFingerprint.h), the same as the
-/// `fingerprint` attribute the XML export writes on the room, so that a frontend can find the
-/// room in its own export when serverId is absent and the export's ids differ from MMapper's.
-///
-/// `ridable` is what MMapper's map says of riding into the room: true, false, or null when the
-/// map does not say. `exits` has one entry per exit that leads to a room of the map, keyed by
-/// the side's letter (n e s w u d), with that room's `externalId`, its `serverId` when MUME
-/// gave one, and its `ridable`, so that a frontend can warn before a ride MUME would refuse. An
-/// exit to several rooms names the one with the lowest externalId, as the fingerprint does. No
-/// door's name is in it.
-///
-/// The layout block is MMapper's classic map grid. It is one possible arrangement of the
-/// room graph, not a metric or canonical 3D embedding: a renderer may use it as a hint,
-/// derive its own spatial layout, or ignore it entirely.
-NODISCARD GmcpMessage makeMapPosition(const RoomHandle &room);
+/// MMapper keeps no map: nothing here comes from one, and the position is not tracked between
+/// MUME's reports. `serverId` is MUME's own room id from GMCP Room.Info, omitted when MUME gave
+/// none (GMCP off, a dark or blind display). `name`, `area` and `terrain` are as Room.Info or the
+/// room display gave them, empty (terrain "UNDEFINED") when neither did. `exits` has one entry
+/// per exit Room.Info listed, keyed by the side's letter (n e s w u d): `serverId` of the room it
+/// leads to where MUME said, and `hidden` true for an exit MUME flags hidden.
+NODISCARD GmcpMessage makeMapPosition(const RoomPosition &position);
 
 /// MMapper.Xml.Element -- one element from MUME's XML mode, once it closed.
 ///
@@ -247,23 +215,21 @@ NODISCARD GmcpMessage makeWeatherEvent(const WeatherLine &line);
 
 /// MMapper.Weather.Ground -- snow lying, frost and ice where the body stands.
 ///
-/// Complete at the prompt that ends each room display, which follows MMapper moving the player,
-/// so `room` is the room MMapper.Map.Position has just named, with the same identities, and
-/// is omitted when there is no current room. `snow` is none, some, lot or deep; `frost` none,
+/// Complete at the prompt that ends each room display, so `room` is {`serverId`} of the room
+/// MMapper.Map.Position has just named, and is omitted when MUME gave no id. `snow` is none, some, lot or deep; `frost` none,
 /// slight, frosty, very or frozen; `ice` none, film, some, thick or frozen; each is "unknown"
 /// when the display could not say (dense fog, darkness). `entered` is true for a room display
 /// and false for a change of the ground where the character stands. State, so the latest is
 /// replayed to a frontend that subscribes later.
-NODISCARD GmcpMessage makeGroundState(const GroundState &state, const RoomHandle *room);
+NODISCARD GmcpMessage makeGroundState(const GroundState &state, ServerRoomId room);
 
 /// MMapper.Room.Contents -- the objects lying in the room where the body stands.
 ///
 /// MUME has no GMCP package for what lies in a room; its room display lists it after the
 /// description, mixed with the people there. MMapper takes those lines and leaves out the ones
-/// Room.Chars names as people. Complete at the prompt that ends each room display, which
-/// follows MMapper moving the player, so `serverId` and `externalId` name the room the latest
-/// MMapper.Map.Position did; both are omitted when there is no current room, and `serverId`
-/// when MUME gave none. Each object has its `index` in MUME's list (the order "2.chest" counts
+/// Room.Chars names as people. Complete at the prompt that ends each room display, so
+/// `serverId` names the room the latest MMapper.Map.Position did; it is omitted when MUME
+/// gave none. Each object has its `index` in MUME's list (the order "2.chest" counts
 /// in), the `line`, the `name` of an <object> element in it or null, `count`, whether MMapper
 /// takes it for a `container`, and for a container its `keyword` and `target`, the word a
 /// command should use for it now. `state` says what replies have shown of it: `open`,
@@ -271,7 +237,7 @@ NODISCARD GmcpMessage makeGroundState(const GroundState &state, const RoomHandle
 /// when the latest evidence arrived, in Unix seconds, 0 for none. `seen` is false when the
 /// display could not show the room; `entered` is false when this was sent again because a
 /// container's state changed. State, so the latest is replayed to a frontend that subscribes.
-NODISCARD GmcpMessage makeRoomContents(const RoomContentsSnapshot &contents, const RoomHandle *room);
+NODISCARD GmcpMessage makeRoomContents(const RoomContentsSnapshot &contents, ServerRoomId room);
 
 /// MMapper.Room.Container -- one reply to a container command, paired with the command.
 ///

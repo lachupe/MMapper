@@ -31,23 +31,9 @@ void ConnectionListenerTcpServer::incomingConnection(qintptr socketDescriptor)
     emit signal_incomingConnection(socketDescriptor);
 }
 
-ConnectionListener::ConnectionListener(MapData &md,
-                                       Mmapper2PathMachine &pm,
-                                       PrespammedPath &pp,
-                                       Mmapper2Group &gm,
-                                       MumeClock &mc,
-                                       CTimers &ct,
-                                       MapCanvas &mca,
-                                       GameObserver &go,
-                                       QObject *const parent)
+ConnectionListener::ConnectionListener(MumeClock &mc, GameObserver &go, QObject *const parent)
     : QObject(parent)
-    , m_mapData{md}
-    , m_pathMachine{pm}
-    , m_prespammedPath{pp}
-    , m_groupManager{gm}
     , m_mumeClock{mc}
-    , m_timers{ct}
-    , m_mapCanvas{mca}
     , m_gameOberver{go}
 {}
 
@@ -118,16 +104,7 @@ void ConnectionListener::startClient(std::unique_ptr<AbstractSocket> socket)
 {
     if (m_proxy == nullptr) {
         log("New connection: accepted.");
-        m_proxy = Proxy::allocInit(m_mapData,
-                                   m_pathMachine,
-                                   m_prespammedPath,
-                                   m_groupManager,
-                                   m_mumeClock,
-                                   m_timers,
-                                   m_mapCanvas,
-                                   m_gameOberver,
-                                   std::move(socket),
-                                   *this);
+        m_proxy = Proxy::allocInit(m_mumeClock, m_gameOberver, std::move(socket), *this);
         connect(m_proxy, &QObject::destroyed, this, &ConnectionListener::sig_clientDisconnected);
     } else {
         log("New connection: rejected.");

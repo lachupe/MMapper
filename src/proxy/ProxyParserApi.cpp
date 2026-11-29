@@ -22,23 +22,3 @@ void ProxyMudConnectionApi::disconnectFromMud()
 {
     m_proxy.disconnectFromMud();
 }
-
-bool ProxyUserGmcpApi::isUserGmcpModuleEnabled(const GmcpModuleTypeEnum &mod) const
-{
-    return m_proxy.isUserGmcpModuleEnabled(mod);
-}
-
-void ProxyUserGmcpApi::gmcpToUser(const GmcpMessage &msg)
-{
-    m_proxy.gmcpToUser(msg);
-}
-
-bool ProxyMudGmcpApi::isMudGmcpModuleEnabled(const GmcpModuleTypeEnum &mod) const
-{
-    return m_proxy.isMudGmcpModuleEnabled(mod);
-}
-
-void ProxyMudGmcpApi::gmcpToMud(const GmcpMessage &msg)
-{
-    m_proxy.gmcpToMud(msg);
-}

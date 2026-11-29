@@ -11,7 +11,6 @@
 #include "../global/TextUtils.h"
 #include "../global/Version.h"
 #include "../global/emojis.h"
-#include "../opengl/OpenGLConfig.h"
 #include "GmcpUtils.h"
 
 #include <charconv>
@@ -521,12 +520,6 @@ void MudTelnet::virt_onGmcpEnabled()
     QJsonObject obj;
     obj["client"] = QStringLiteral("MMapper");
     obj["version"] = mmqt::toQStringUtf8(getMMapperVersion());
-    if constexpr (!NO_OPENGL) {
-        obj["opengl"] = mmqt::toQStringUtf8(OpenGLConfig::getGLVersionString());
-    }
-    if constexpr (!NO_GLES) {
-        obj["gles"] = mmqt::toQStringUtf8(OpenGLConfig::getESVersionString());
-    }
     obj["os"] = mmqt::toQStringUtf8(getOs());
     obj["arch"] = QSysInfo::currentCpuArchitecture();
     obj["package"] = mmqt::toQStringUtf8(getPackage());

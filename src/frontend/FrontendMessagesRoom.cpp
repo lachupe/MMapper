@@ -4,8 +4,6 @@
 #include "../global/TextUtils.h"
 #include "../global/parserutils.h"
 #include "../map/ExitDirection.h"
-#include "../map/RoomFingerprint.h"
-#include "../map/coordinate.h"
 #include "../map/mmapper2room.h"
 #include "../map/roomid.h"
 #include "FrontendJson.h"
@@ -28,88 +26,37 @@ using frontend_json::putText;
 using frontend_json::roomRef;
 using frontend_json::toGmcpJson;
 
-namespace {
-
-/// What the map says of riding into a room: true, false, or null where it does not say.
-NODISCARD QJsonValue ridableValue(const RoomRidableEnum ridable)
-{
-    switch (ridable) {
-    case RoomRidableEnum::RIDABLE:
-        return true;
-    case RoomRidableEnum::NOT_RIDABLE:
-        return false;
-    case RoomRidableEnum::UNDEFINED:
-        break;
-    }
-    return QJsonValue::Null;
-}
-
-} // namespace
-
 namespace frontend_messages {
 
-GmcpMessage makeMapPosition(const RoomHandle &room)
+GmcpMessage makeMapPosition(const RoomPosition &position)
 {
     QJsonObject obj;
+    putRoomRef(obj, position.serverId);
+    obj["name"] = position.name;
+    obj["area"] = position.area;
+    obj["terrain"] = mmqt::toQStringUtf8(to_string_view(position.terrain));
 
-    // Session-local handle; clients must not persist this.
-    obj["id"] = static_cast<qint64>(room.getId().asUint32());
-    putRoomRef(obj, room);
-
-    obj["name"] = room.getName().toQString();
-    obj["area"] = room.getArea().toQString();
-    obj["terrain"] = mmqt::toQStringUtf8(to_string_view(room.getTerrainType()));
-
-    // Whether a mount may go there, for this room and for the room each exit leads to: MUME
-    // refuses the ride only once the move is made ("Oops! You cannot go there riding!"), and
-    // the map knows beforehand. Null where the map does not say. No door is named here.
-    obj["ridable"] = ridableValue(room.getRidableType());
     QJsonObject exits;
-    const Map map = room.getMap();
     for (const ExitDirEnum dir : ALL_EXITS_NESWUD) {
-        const RawExit &exit = room.getExit(dir);
-        if (!exit.exitIsExit()) {
+        const RoomInfoExit &exit = position.exits[dir];
+        if (!exit.exists) {
             continue;
         }
-        // The target with the lowest externalId, as the fingerprint takes it.
-        std::optional<RoomHandle> target;
-        for (const RoomId to : exit.getOutgoingSet()) {
-            if (RoomHandle candidate = map.findRoomHandle(to)) {
-                if (!target.has_value() || candidate.getIdExternal() < target->getIdExternal()) {
-                    target.emplace(std::move(candidate));
-                }
-            }
+        QJsonObject to = roomRef(exit.to);
+        if (exit.hidden) {
+            to["hidden"] = true;
         }
-        if (!target.has_value()) {
-            continue;
-        }
-        QJsonObject to = roomRef(*target);
-        to["ridable"] = ridableValue(target->getRidableType());
         exits[QString(QLatin1Char(lowercaseDirection(dir)[0]))] = to;
     }
     obj["exits"] = exits;
 
-    // The same as the XML export's, so that a frontend can find the room in its own export
-    // even when it has no serverId and the export numbers its rooms differently.
-    obj["fingerprint"] = room_fingerprint::compute(room);
-
-    const Coordinate &pos = room.getPosition();
-    QJsonObject layout;
-    layout["kind"] = QStringLiteral("mmapper-grid");
-    layout["x"] = pos.x;
-    layout["y"] = pos.y;
-    layout["z"] = pos.z;
-    obj["layout"] = layout;
-
     return GmcpMessage{GmcpMessageTypeEnum::MMAPPER_MAP_POSITION, toGmcpJson(obj)};
 }
 
-GmcpMessage makeRoomContents(const RoomContentsSnapshot &contents, const RoomHandle *const room)
+GmcpMessage makeRoomContents(const RoomContentsSnapshot &contents, const ServerRoomId room)
 {
     QJsonObject obj;
-    if (room != nullptr && *room) {
-        putRoomRef(obj, *room);
-    }
+    putRoomRef(obj, room);
     if (!contents.snapshotId.isEmpty()) {
         obj["snapshotId"] = contents.snapshotId;
         obj["roomKey"] = contents.roomKey;

@@ -14,7 +14,6 @@
 #include "../parser/CharRefused.h"
 #include "../parser/CombatLines.h"
 #include "../parser/CommGroup.h"
-#include "../parser/RoomSocial.h"
 #include "../parser/ContainerLines.h"
 #include "../parser/ExitLooks.h"
 #include "../parser/GameStateLines.h"
@@ -24,6 +23,8 @@
 #include "../parser/QuietCapture.h"
 #include "../parser/RoomContents.h"
 #include "../parser/RoomDoors.h"
+#include "../parser/RoomPosition.h"
+#include "../parser/RoomSocial.h"
 #include "../parser/SendToUserSourceEnum.h"
 #include "../parser/TradeLines.h"
 #include "../parser/WeatherLines.h"
@@ -160,6 +161,9 @@ public:
     Signal2<HandRaised> sig2_handRaised;
     /// The doors of the room the character stands in, whole, after a change. See RoomDoorTracker.
     Signal2<RoomDoors> sig2_roomDoors;
+    /// Where MUME says the player is, at the end of each room display (MMapper.Map.Position).
+    /// State. See RoomPosition.
+    Signal2<RoomPosition> sig2_roomPosition;
     /// MUME's answer to a look at a side, paired with the look, whichever client sent it. An
     /// event. See ExitLookTracker.
     Signal2<ExitLook> sig2_exitLook;
@@ -291,6 +295,7 @@ public:
     void observeRoomSocial(const RoomSocial &social) { sig2_roomSocial.invoke(social); }
     void observeHandRaised(const HandRaised &hand) { sig2_handRaised.invoke(hand); }
     void observeRoomDoors(const RoomDoors &doors) { sig2_roomDoors.invoke(doors); }
+    void observeRoomPosition(const RoomPosition &position) { sig2_roomPosition.invoke(position); }
     void observeExitLook(const ExitLook &look) { sig2_exitLook.invoke(look); }
     void observeCharLevel(const CharLevel &level) { sig2_charLevel.invoke(level); }
     void observeCharAbilities(const CharAbilitySet &set) { sig2_charAbilities.invoke(set); }

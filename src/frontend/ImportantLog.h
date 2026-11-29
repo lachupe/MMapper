@@ -28,8 +28,9 @@
 /// MUME's pager, or 250 ms after its first line when neither came -- so that `hpDrop` sees the
 /// whole window. The situation is taken from what MMapper already has: the race from
 /// Char.StatusVars, the hit points from Char.Vitals, the group from Group.*, who is in the room
-/// from Room.Chars.*, a fight from the blows by or at the player in the last 8 seconds, and
-/// whether the player is outdoors from the map's sundeath flag of the current room.
+/// from Room.Chars.*, and a fight from the blows by or at the player in the last 8 seconds.
+/// Whether the player is outdoors came from the map's sundeath flag of the current room; with
+/// no map it is never known, so it is false and a rule that asks for `outdoors` never matches.
 ///
 /// Frontends edit the user's rules with MMapper.Log.SetRule and .DeleteRule (only the driving
 /// one) and ask why a line ranked as it did with MMapper.Log.Explain; MMapper keeps the last
@@ -43,7 +44,6 @@ public:
     static constexpr const size_t KEPT_LINES = 1000;
 
     using Publish = std::function<void(const GmcpMessage &)>;
-    using Outdoors = std::function<bool()>;
     using NowMs = std::function<int64_t()>;
 
     /// What a request gives: the packages for the frontend that sent it, and whether the rules
@@ -71,7 +71,6 @@ private:
     };
 
     Publish m_publish;
-    Outdoors m_outdoors;
     NowMs m_nowMs;
     LogRuleSet m_rules;
     std::vector<LineFacts> m_window;
@@ -93,8 +92,6 @@ public:
     DELETE_CTORS_AND_ASSIGN_OPS(ImportantLog);
 
 public:
-    /// Whether the current room is outdoors (not no-sundeath); outdoors when not set.
-    void setOutdoors(Outdoors outdoors) { m_outdoors = std::move(outdoors); }
     /// The clock, for tests.
     void setNowMs(NowMs nowMs) { m_nowMs = std::move(nowMs); }
     /// The shipped defaults, `:/log/rules.json` unless given.

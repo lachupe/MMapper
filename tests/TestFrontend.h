@@ -30,10 +30,6 @@ private Q_SLOTS:
     static void inputSubscriptionTest();
     static void errorTest();
     static void mapPositionTest();
-    static void mapPositionWithoutServerIdTest();
-    static void mapIdentityTest();
-    static void mapIdentityPacingTest();
-    static void renderPauseTest();
     static void xmlElementTest();
     static void combatEventTest();
     static void timeStateTest();
@@ -62,7 +58,6 @@ private Q_SLOTS:
     static void roomHandRaisedTest();
     static void roomDoorTest();
     static void roomLookTest();
-    static void mapPositionRidableTest();
     static void charSkillsReplayTest();
     static void accountTest();
     static void rememberLoginTest();

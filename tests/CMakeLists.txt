@@ -23,36 +23,10 @@ if(MMAPPER_IS_DEBUG)
     endif()
 endif()
 
-# Glyph atlas
-set(font_SRCS
-    ../src/font/GlyphAtlas.cpp
-    ../src/font/GlyphAtlas.h
-)
-set(TestFont_SRCS TestFont.cpp)
-add_executable(TestFont ${TestFont_SRCS} ${font_SRCS})
-add_dependencies(TestFont mm_test mm_global)
-target_link_libraries(TestFont
-        mm_test
-        mm_global
-        Qt6::Gui
-        Qt6::Test
-        Qt6::Widgets
-        coverage_config)
-set_target_properties(
-  TestFont PROPERTIES
-  CXX_STANDARD 20
-  CXX_STANDARD_REQUIRED ON
-  CXX_EXTENSIONS OFF
-  COMPILE_FLAGS "${WARNING_FLAGS}"
-)
-add_test(NAME TestFont COMMAND TestFont)
-
 # Common test library
 add_library(mm_test STATIC
     ../src/configuration/configuration.cpp
     ../src/configuration/configuration.h
-    ../src/configuration/GroupConfig.cpp
-    ../src/configuration/GroupConfig.h
     ../src/observer/gameobserver.cpp
     ../src/observer/gameobserver.h
     ../src/parser/GameStateLines.cpp
@@ -135,7 +109,6 @@ target_link_libraries(mm_parser_lines
     mm_test
     mm_global
     Qt6::Core
-    Qt6::Gui
     coverage_config
 )
 
@@ -155,9 +128,7 @@ target_link_libraries(TestClock
         mm_test
         mm_global
         Qt6::Network
-        Qt6::Gui
         Qt6::Test
-        Qt6::Widgets
         coverage_config)
 set_target_properties(
   TestClock PROPERTIES
@@ -168,31 +139,6 @@ set_target_properties(
 )
 add_test(NAME TestClock COMMAND TestClock)
 
-# Expandora
-set(expandoracommon_SRCS
-    ../src/parser/Abbrev.cpp
-    )
-set(TestExpandoraCommon_SRCS testexpandoracommon.cpp)
-add_executable(TestExpandoraCommon ${TestExpandoraCommon_SRCS} ${expandoracommon_SRCS})
-add_dependencies(TestExpandoraCommon mm_test mm_global mm_map)
-target_link_libraries(TestExpandoraCommon
-        mm_map
-        mm_test
-        mm_global
-        Qt6::Gui
-        Qt6::Network
-        Qt6::Test
-        Qt6::Widgets
-        coverage_config)
-set_target_properties(
-  TestExpandoraCommon PROPERTIES
-  CXX_STANDARD 20
-  CXX_STANDARD_REQUIRED ON
-  CXX_EXTENSIONS OFF
-  COMPILE_FLAGS "${WARNING_FLAGS}"
-)
-add_test(NAME TestExpandoraCommon COMMAND TestExpandoraCommon)
-
 # Parser
 set(TestParser_SRCS testparser.cpp)
 add_executable(TestParser ${TestParser_SRCS})
@@ -201,10 +147,8 @@ target_link_libraries(TestParser
         mm_map
         mm_test
         mm_global
-        Qt6::Gui
         Qt6::Network
         Qt6::Test
-        Qt6::Widgets
         coverage_config)
 set_target_properties(
   TestParser PROPERTIES
@@ -457,9 +401,7 @@ target_link_libraries(TestWeatherLines
         mm_parser_lines
         mm_test
         mm_global
-        Qt6::Gui
         Qt6::Test
-        Qt6::Widgets
         coverage_config)
 set_target_properties(
   TestWeatherLines PROPERTIES
@@ -480,9 +422,7 @@ target_link_libraries(TestRoomContents
         mm_parser_lines
         mm_test
         mm_global
-        Qt6::Gui
         Qt6::Test
-        Qt6::Widgets
         coverage_config)
 set_target_properties(
   TestRoomContents PROPERTIES
@@ -503,9 +443,7 @@ target_link_libraries(TestItemLines
         mm_parser_lines
         mm_test
         mm_global
-        Qt6::Gui
         Qt6::Test
-        Qt6::Widgets
         coverage_config)
 set_target_properties(
   TestItemLines PROPERTIES
@@ -526,9 +464,7 @@ target_link_libraries(TestXmlElements
         mm_parser_lines
         mm_test
         mm_global
-        Qt6::Gui
         Qt6::Test
-        Qt6::Widgets
         coverage_config)
 set_target_properties(
   TestXmlElements PROPERTIES
@@ -544,8 +480,6 @@ if(WITH_FRONTEND)
     set(frontend_SRCS
         ../src/frontend/FrontendLoginMemory.cpp
         ../src/frontend/FrontendLoginMemory.h
-        ../src/frontend/FrontendMapIdentity.cpp
-        ../src/frontend/FrontendMapIdentity.h
         ../src/frontend/FrontendMessagesAccount.cpp
         ../src/frontend/FrontendMessagesChar.cpp
         ../src/frontend/FrontendMessagesRoom.cpp
@@ -559,7 +493,6 @@ if(WITH_FRONTEND)
         ../src/frontend/FrontendReplayPolicy.h
         ../src/frontend/FrontendReplayState.cpp
         ../src/frontend/FrontendReplayState.h
-        ../src/frontend/FrontendRenderPause.h
         ../src/frontend/ImportantLog.cpp
         ../src/frontend/ImportantLog.h
         ../src/frontend/LogRules.cpp
@@ -580,10 +513,8 @@ if(WITH_FRONTEND)
             mm_map
             mm_test
             mm_global
-            Qt6::Gui
             Qt6::Network
             Qt6::Test
-            Qt6::Widgets
             coverage_config)
     set_target_properties(
       TestFrontend PROPERTIES
@@ -616,10 +547,8 @@ if(WITH_FRONTEND)
             mm_map
             mm_test
             mm_global
-            Qt6::Gui
             Qt6::Network
             Qt6::Test
-            Qt6::Widgets
             coverage_config)
     set_target_properties(
       TestLogRules PROPERTIES
@@ -667,52 +596,13 @@ if(WITH_FRONTEND)
     add_test(NAME TestCommandRunner COMMAND TestCommandRunner)
 endif()
 
-# MapScroller is a plain, rendering-independent QObject (see
-# ../src/display/MapScroller.h's file comment: deliberately has no
-# dependency on MapCanvas/OpenGL), so it's linked directly into
-# TestMainWindow below for mapScrollerScrollMath().
-set(map_scroller_SRCS
-    ../src/display/MapScroller.cpp
-    ../src/display/MapScroller.h
-)
-# MainWindow
-set(mainwindow_SRCS
-    ../src/global/Version.h
-    ../src/mainwindow/AudioVolumeSlider.cpp
-    ../src/mainwindow/AudioVolumeSlider.h
-    ../src/mainwindow/UpdateChecker.cpp
-    ../src/mainwindow/UpdateChecker.h
-    )
-set(TestMainWindow_SRCS TestMainWindow.cpp)
-add_executable(TestMainWindow ${TestMainWindow_SRCS} ${mainwindow_SRCS} ${map_scroller_SRCS})
-add_dependencies(TestMainWindow mm_test mm_global mm_map)
-target_link_libraries(TestMainWindow
-        mm_map
-        mm_test
-        mm_global
-        Qt6::Network
-        Qt6::Test
-        Qt6::Widgets
-        Qt6::OpenGL
-        coverage_config)
-set_target_properties(
-  TestMainWindow PROPERTIES
-  CXX_STANDARD 20
-  CXX_STANDARD_REQUIRED ON
-  CXX_EXTENSIONS OFF
-  COMPILE_FLAGS "${WARNING_FLAGS}"
-)
-add_test(NAME TestMainWindow COMMAND TestMainWindow)
-
 # Global
 set(TestGlobal_SRCS TestGlobal.cpp)
 add_executable(TestGlobal ${TestGlobal_SRCS})
 add_dependencies(TestGlobal mm_global)
 target_link_libraries(TestGlobal
         mm_global
-        Qt6::Gui
         Qt6::Test
-        Qt6::Widgets
         coverage_config)
 set_target_properties(
   TestGlobal PROPERTIES
@@ -722,297 +612,6 @@ set_target_properties(
   COMPILE_FLAGS "${WARNING_FLAGS}"
 )
 add_test(NAME TestGlobal COMMAND TestGlobal)
-
-# Group
-set(group_SRCS
-        ../src/group/CGroupChar.cpp
-        ../src/group/CGroupChar.h
-        ../src/group/GroupModel.cpp
-        ../src/group/GroupModel.h
-        ../src/group/enums.cpp
-        ../src/group/enums.h
-        ../src/group/mmapper2character.cpp
-        ../src/group/mmapper2character.h
-)
-set(TestGroup_SRCS ${group_SRCS} TestGroup.cpp)
-add_executable(TestGroup ${TestGroup_SRCS})
-add_dependencies(TestGroup mm_test mm_global mm_map)
-target_link_libraries(TestGroup
-        mm_map
-        mm_test
-        mm_global
-        Qt6::Gui
-        Qt6::Network
-        Qt6::Test
-        Qt6::Widgets
-        coverage_config)
-set_target_properties(
-        TestGroup PROPERTIES
-        CXX_STANDARD 20
-        CXX_STANDARD_REQUIRED ON
-        CXX_EXTENSIONS OFF
-        COMPILE_FLAGS "${WARNING_FLAGS}"
-)
-add_test(NAME TestGroup COMMAND TestGroup)
-
-# Map
-set(TestMap_SRCS
-        TestMap.cpp
-)
-add_executable(TestMap ${TestMap_SRCS})
-add_dependencies(TestMap mm_test mm_global mm_map)
-target_link_libraries(TestMap
-        mm_map
-        mm_test
-        mm_global
-        Qt6::Gui
-        Qt6::Network
-        Qt6::Test
-        Qt6::Widgets
-        coverage_config)
-set_target_properties(
-        TestMap PROPERTIES
-        CXX_STANDARD 20
-        CXX_STANDARD_REQUIRED ON
-        CXX_EXTENSIONS OFF
-        COMPILE_FLAGS "${WARNING_FLAGS}"
-)
-add_test(NAME TestMap COMMAND TestMap)
-
-# Map storage: the XML export, its room fingerprints, and reading it back
-set(map_storage_SRCS
-        ../src/mainwindow/UpdateChecker.cpp
-        ../src/mainwindow/UpdateChecker.h
-        ../src/mapfrontend/MapHistory.cpp
-        ../src/mapfrontend/MapHistory.h
-        ../src/mapfrontend/mapfrontend.cpp
-        ../src/mapfrontend/mapfrontend.h
-        ../src/mapstorage/MapDestination.cpp
-        ../src/mapstorage/MapDestination.h
-        ../src/mapstorage/MapSource.cpp
-        ../src/mapstorage/MapSource.h
-        ../src/mapstorage/RawMapData.cpp
-        ../src/mapstorage/RawMapData.h
-        ../src/mapstorage/XmlMapStorage.cpp
-        ../src/mapstorage/XmlMapStorage.h
-        ../src/mapstorage/abstractmapstorage.cpp
-        ../src/mapstorage/abstractmapstorage.h
-        ../src/mapstorage/filesaver.cpp
-        ../src/mapstorage/filesaver.h
-)
-set(TestMapStorage_SRCS TestMapStorage.cpp TestMapStorage.h)
-add_executable(TestMapStorage ${TestMapStorage_SRCS} ${map_storage_SRCS})
-add_dependencies(TestMapStorage mm_test mm_global mm_map)
-target_link_libraries(TestMapStorage
-        mm_map
-        mm_test
-        mm_global
-        Qt6::Gui
-        Qt6::Network
-        Qt6::Test
-        Qt6::Widgets
-        coverage_config)
-set_target_properties(
-        TestMapStorage PROPERTIES
-        CXX_STANDARD 20
-        CXX_STANDARD_REQUIRED ON
-        CXX_EXTENSIONS OFF
-        COMPILE_FLAGS "${WARNING_FLAGS}"
-)
-if(MMAPPER_IS_DEBUG AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-    # AbstractMapStorage::saveData() saves from a MapData, and the sanitizer's vptr check wants
-    # MapData's type information for it, which would bring in the whole display. The test never
-    # saves from a MapData.
-    target_compile_options(TestMapStorage PRIVATE -fno-sanitize=vptr)
-endif()
-# The rooms of mume3d's tests/fixtures/room_keys.json, copied here (fingerprintFixtureTest).
-target_compile_definitions(TestMapStorage PRIVATE
-        MM_ROOM_KEYS_FIXTURE="${CMAKE_CURRENT_SOURCE_DIR}/golden/room_keys.json")
-add_test(NAME TestMapStorage COMMAND TestMapStorage)
-
-# Adventure
-set(adventure_SRCS
-        ../src/adventure/AdventureLogModel.cpp
-        ../src/adventure/AdventureLogModel.h
-        ../src/adventure/adventuresession.cpp
-        ../src/adventure/adventuresession.h
-        ../src/adventure/adventuretracker.cpp
-        ../src/adventure/adventuretracker.h
-        ../src/adventure/lineparsers.cpp
-        ../src/adventure/lineparsers.h
-        )
-set(TestAdventure_SRCS testadventure.cpp testadventure.h)
-add_executable(TestAdventure ${TestAdventure_SRCS} ${adventure_SRCS})
-add_dependencies(TestAdventure mm_test mm_global)
-target_link_libraries(TestAdventure mm_test mm_global Qt6::Widgets Qt6::Network Qt6::Test coverage_config)
-set_target_properties(
-        TestAdventure PROPERTIES
-        CXX_STANDARD 20
-        CXX_STANDARD_REQUIRED ON
-        CXX_EXTENSIONS OFF
-        COMPILE_FLAGS "${WARNING_FLAGS}"
-)
-add_test(NAME TestAdventure COMMAND TestAdventure)
-
-# AutoLogger
-set(autologger_test
-        ../src/logger/LogCleanup.cpp
-        ../src/logger/LogCleanup.h
-)
-set(TestAutoLogger TestAutoLogger.cpp TestAutoLogger.h)
-add_executable(TestAutoLogger ${autologger_test} ${TestAutoLogger})
-add_dependencies(TestAutoLogger mm_global)
-target_link_libraries(TestAutoLogger mm_global Qt6::Test coverage_config)
-set_target_properties(
-        TestAutoLogger PROPERTIES
-        CXX_STANDARD 20
-        CXX_STANDARD_REQUIRED ON
-        CXX_EXTENSIONS OFF
-        COMPILE_FLAGS "${WARNING_FLAGS}"
-)
-add_test(NAME TestAutoLogger COMMAND TestAutoLogger)
-
-# Timer
-set(timer_test
-        ../src/timers/CTimers.cpp
-        ../src/timers/CTimers.h
-        ../src/timers/TimerModel.cpp
-        ../src/timers/TimerModel.h
-)
-set(TestTimer TestCTimers.cpp)
-add_executable(TestTimer ${timer_test} ${TestTimer})
-add_dependencies(TestTimer mm_global)
-target_link_libraries(TestTimer mm_global Qt6::Test coverage_config)
-set_target_properties(
-        TestTimer PROPERTIES
-        CXX_STANDARD 20
-        CXX_STANDARD_REQUIRED ON
-        CXX_EXTENSIONS OFF
-        COMPILE_FLAGS "${WARNING_FLAGS}"
-)
-add_test(NAME TestTimer COMMAND TestTimer)
-
-# Room panel mob
-set(room_mob
-        ../src/roompanel/RoomMob.h
-        ../src/roompanel/RoomMob.cpp
-)
-set(RoomMob roompanel/TestRoomMob.cpp)
-add_executable(TestRoomMob ${room_mob} ${RoomMob})
-add_dependencies(TestRoomMob mm_global)
-target_link_libraries(TestRoomMob mm_global Qt6::Test Qt6::Gui Qt6::Widgets coverage_config)
-set_target_properties(
-        TestRoomMob PROPERTIES
-        CXX_STANDARD 20
-        CXX_STANDARD_REQUIRED ON
-        CXX_EXTENSIONS OFF
-        COMPILE_FLAGS "${WARNING_FLAGS}"
-)
-add_test(NAME TestRoomMob COMMAND TestRoomMob)
-
-
-# Room panel mobs
-set(room_mobs
-        ../src/roompanel/RoomMobs.h
-        ../src/roompanel/RoomMobs.cpp
-        ../src/roompanel/RoomMob.h
-        ../src/roompanel/RoomMob.cpp
-)
-set(RoomMobs roompanel/TestRoomMobs.cpp)
-add_executable(TestRoomMobs ${room_mobs} ${RoomMobs})
-add_dependencies(TestRoomMobs mm_global)
-target_link_libraries(TestRoomMobs mm_global Qt6::Test Qt6::Gui Qt6::Widgets coverage_config)
-set_target_properties(
-        TestRoomMobs PROPERTIES
-        CXX_STANDARD 20
-        CXX_STANDARD_REQUIRED ON
-        CXX_EXTENSIONS OFF
-        COMPILE_FLAGS "${WARNING_FLAGS}"
-)
-add_test(NAME TestRoomMobs COMMAND TestRoomMobs)
-
-# Room panel manager
-set(room_manager
-        ../src/roompanel/RoomMobs.h
-        ../src/roompanel/RoomMobs.cpp
-        ../src/roompanel/RoomMob.h
-        ../src/roompanel/RoomMob.cpp
-        ../src/roompanel/RoomManager.cpp
-        ../src/roompanel/RoomManager.h
-        ../src/roompanel/RoomModel.cpp
-        ../src/roompanel/RoomModel.h
-)
-set(RoomManager roompanel/TestRoomManager.cpp)
-add_executable(TestRoomManager ${room_manager} ${RoomManager})
-add_dependencies(TestRoomManager mm_test mm_global)
-target_link_libraries(TestRoomManager mm_test mm_global Qt6::Test Qt6::Gui Qt6::Widgets coverage_config)
-set_target_properties(
-        TestRoomManager PROPERTIES
-        CXX_STANDARD 20
-        CXX_STANDARD_REQUIRED ON
-        CXX_EXTENSIONS OFF
-        COMPILE_FLAGS "${WARNING_FLAGS}"
-)
-add_test(NAME TestRoomManager COMMAND TestRoomManager)
-
-# HotkeyManager
-set(hotkey_manager_SRCS
-        ../src/client/Hotkey.cpp
-        ../src/client/Hotkey.h
-        ../src/client/HotkeyManager.cpp
-        ../src/client/HotkeyManager.h
-)
-set(TestHotkeyManager_SRCS TestHotkeyManager.cpp TestHotkeyManager.h)
-add_executable(TestHotkeyManager ${TestHotkeyManager_SRCS} ${hotkey_manager_SRCS})
-add_dependencies(TestHotkeyManager mm_test mm_global mm_map)
-target_link_libraries(TestHotkeyManager mm_map mm_test mm_global Qt6::Test Qt6::Network coverage_config)
-set_target_properties(
-        TestHotkeyManager PROPERTIES
-        CXX_STANDARD 20
-        CXX_STANDARD_REQUIRED ON
-        CXX_EXTENSIONS OFF
-        COMPILE_FLAGS "${WARNING_FLAGS}"
-)
-add_test(NAME TestHotkeyManager COMMAND TestHotkeyManager)
-
-# Media
-set(description_panel_SRCS
-        ../src/media/StackBlur.cpp
-        ../src/media/StackBlur.h
-)
-set(TestMedia_SRCS TestMedia.cpp TestMedia.h)
-add_executable(TestMedia ${TestMedia_SRCS} ${description_panel_SRCS})
-add_dependencies(TestMedia mm_test mm_global)
-target_link_libraries(TestMedia mm_test mm_global Qt6::Gui Qt6::Test coverage_config)
-set_target_properties(
-        TestMedia PROPERTIES
-        CXX_STANDARD 20
-        CXX_STANDARD_REQUIRED ON
-        CXX_EXTENSIONS OFF
-        COMPILE_FLAGS "${WARNING_FLAGS}"
-)
-add_test(NAME TestMedia COMMAND TestMedia)
-
-# Client
-set(TestClient_SRCS
-    TestClient.cpp
-    TestClient.h
-    ../src/client/InputHistory.cpp
-    ../src/client/InputHistory.h
-    ../src/mpi/RemoteEditDocumentOps.cpp
-    ../src/mpi/RemoteEditDocumentOps.h
-)
-add_executable(TestClient ${TestClient_SRCS})
-add_dependencies(TestClient mm_test mm_global)
-target_link_libraries(TestClient mm_test mm_global Qt6::Gui Qt6::Test coverage_config)
-set_target_properties(
-        TestClient PROPERTIES
-        CXX_STANDARD 20
-        CXX_STANDARD_REQUIRED ON
-        CXX_EXTENSIONS OFF
-        COMPILE_FLAGS "${WARNING_FLAGS}"
-)
-add_test(NAME TestClient COMMAND TestClient)
 
 # No absolute /home/<user> paths in committed sources and tests (ARCH.19).
 add_test(NAME NoAbsoluteHomePaths

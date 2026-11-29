@@ -9,11 +9,9 @@
 #include "../global/Signal2.h"
 #include "../global/WeakHandle.h"
 #include "../global/io.h"
-#include "../group/GroupManagerApi.h"
 #include "../observer/gameobserver.h"
 #include "../parser/SendToUserSourceEnum.h"
 #include "GmcpMessage.h"
-#include "ProxyHost.h"
 #include "ProxyParserApi.h"
 #include "TaggedBytes.h"
 
@@ -29,12 +27,8 @@
 #include <QtGlobal>
 
 class AbstractParser;
-class CTimers;
+class AbstractSocket;
 class ConnectionListener;
-class MapCanvas;
-class MapData;
-class Mmapper2Group;
-class Mmapper2PathMachine;
 class MpiFilter;
 class MpiFilterToMud;
 class MudTelnet;
@@ -42,15 +36,9 @@ class MumeClock;
 class MumeFallbackSocket;
 class MumeXmlParser;
 class PasswordConfig;
-class PrespammedPath;
 class ProxyMudConnectionApi;
-class ProxyUserGmcpApi;
-class QTcpSocket;
-class RemoteEdit;
-class RoomManager;
 class TelnetLineFilter;
 class UserTelnet;
-class AbstractSocket;
 
 struct AbstractParserOutputs;
 struct AnsiWarningMessage;
@@ -69,15 +57,9 @@ private:
     io::buffer<(1 << 13)> m_buffer;
     WeakHandleLifetime<Proxy> m_weakHandleLifetime{*this};
 
-    MapData &m_mapData;
-    Mmapper2PathMachine &m_pathMachine;
-    PrespammedPath &m_prespammedPath;
-    Mmapper2Group &m_groupManager;
     MumeClock &m_mumeClock;
-    CTimers &m_timers;
-    MapCanvas &m_mapCanvas;
     GameObserver &m_gameObserver;
-    ProxyHost &m_host;
+    ConnectionListener &m_listener;
     std::unique_ptr<AbstractSocket> m_userSocket;
 
 private:
@@ -107,7 +89,6 @@ private:
         struct NODISCARD Apis final
         {
             std::unique_ptr<ProxyMudConnectionApi> proxyMudConnection;
-            std::unique_ptr<ProxyUserGmcpApi> proxyGmcp;
             std::optional<Signal2Lifetime> sendToUserLifetime;
         };
         Apis apis;
@@ -150,10 +131,6 @@ private:
     // because it's intended for sendXXX within the lifetime of this object.
     Signal2Lifetime m_lifetime;
 
-    // Technically we create this, but we don't "own" it;
-    // it outlives this object when the connection closes.
-    QPointer<RemoteEdit> m_remoteEdit;
-
     enum class NODISCARD ServerStateEnum {
         Initialized,
         Offline,
@@ -167,26 +144,14 @@ private:
     ServerStateEnum m_serverState = ServerStateEnum::Initialized;
 
 public:
-    NODISCARD static QPointer<Proxy> allocInit(MapData &,
-                                               Mmapper2PathMachine &,
-                                               PrespammedPath &,
-                                               Mmapper2Group &,
-                                               MumeClock &,
-                                               CTimers &,
-                                               MapCanvas &,
+    NODISCARD static QPointer<Proxy> allocInit(MumeClock &,
                                                GameObserver &,
                                                std::unique_ptr<AbstractSocket>,
                                                ConnectionListener &);
 
 public:
     explicit Proxy(Badge<Proxy>,
-                   MapData &,
-                   Mmapper2PathMachine &,
-                   PrespammedPath &,
-                   Mmapper2Group &,
                    MumeClock &,
-                   CTimers &,
-                   MapCanvas &,
                    GameObserver &,
                    std::unique_ptr<AbstractSocket>,
                    ConnectionListener &);
@@ -205,7 +170,7 @@ private:
     void allocMudTelnet();
     void allocParser();
     void allocMpiFilter();
-    void allocRemoteEdit();
+    void allocMpiFilterToMud();
 
 private:
     void processUserStream();
@@ -221,14 +186,6 @@ private:
     NODISCARD bool isConnected() const;
     void connectToMud();
     void disconnectFromMud();
-
-private:
-    friend ProxyMudGmcpApi;
-    friend ProxyUserGmcpApi;
-    NODISCARD bool isMudGmcpModuleEnabled(const GmcpModuleTypeEnum &mod) const;
-    NODISCARD bool isUserGmcpModuleEnabled(const GmcpModuleTypeEnum &mod) const;
-    void gmcpToMud(const GmcpMessage &msg);
-    void gmcpToUser(const GmcpMessage &msg);
 
 private:
     void sendToMud(const QString &s);
@@ -286,12 +243,7 @@ private:
     NODISCARD Pipeline &getPipeline() { return deref(m_pipeline); }
 
     NODISCARD GameObserver &getGameObserver() { return m_gameObserver; }
-    NODISCARD ProxyHost &getHost() { return m_host; }
-    NODISCARD MapCanvas &getMapCanvas() { return m_mapCanvas; }
-    NODISCARD Mmapper2Group &getGroupManager() { return m_groupManager; }
     NODISCARD MumeClock &getMumeClock() { return m_mumeClock; }
-    NODISCARD Mmapper2PathMachine &getPathMachine() { return m_pathMachine; }
-    NODISCARD PrespammedPath &getPrespam() { return m_prespammedPath; }
 
     NODISCARD MumeFallbackSocket &getMudSocket() { return deref(getPipeline().mud.mudSocket); }
     NODISCARD MudTelnet &getMudTelnet() { return deref(getPipeline().mud.mudTelnet); }
@@ -311,7 +263,6 @@ private:
     {
         return deref(getPipeline().user.userTelnetFilter);
     }
-    NODISCARD RemoteEdit &getRemoteEdit();
     NODISCARD MumeXmlParser &getMudParser() { return deref(getPipeline().mud.mudParser); }
     NODISCARD AbstractParser &getUserParser() { return deref(getPipeline().user.userParser); }
     NODISCARD PasswordConfig &getPasswordConfig()

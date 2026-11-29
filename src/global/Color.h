@@ -11,7 +11,6 @@
 #include <glm/glm.hpp>
 
 class AnsiOstream;
-class QColor;
 class QString;
 
 struct NODISCARD Color final
@@ -54,13 +53,9 @@ public:
     explicit Color(double r, double g, double b) = delete;
 
 public:
-    explicit Color(const QColor &qcolor);
-    explicit Color(const QColor &rgb, float alpha);
-
     NODISCARD static Color fromRGB(uint32_t rgb);
 
 public:
-    NODISCARD QColor getQColor() const;
     NODISCARD uint32_t getRGB() const { return m_color & MASK_RGB; }
     NODISCARD uint32_t getAlpha() const { return (m_color & MASK_ALPHA) >> SHIFT_ALPHA; }
     NODISCARD uint32_t getRGBA() const { return m_color; }
@@ -76,7 +71,6 @@ public:
     NODISCARD bool operator==(const Color &rhs) const { return m_color == rhs.m_color; }
     NODISCARD bool operator!=(const Color &rhs) const { return !operator==(rhs); }
     NODISCARD explicit operator glm::vec4() const { return getVec4(); }
-    NODISCARD explicit operator QColor() const;
 
 public:
     NODISCARD Color withAlpha(float alpha) const;
@@ -122,11 +116,6 @@ XFOREACH_COLOR(X_DECL)
 } // namespace Colors
 
 NODISCARD Color textColor(Color color);
-
-namespace mmqt {
-NODISCARD QColor textColor(QColor color);
-NODISCARD Color toColor(const QString &);
-} // namespace mmqt
 
 namespace test {
 extern void testColor();

@@ -448,13 +448,15 @@ void TestXmlElements::plainMovementTest()
     const auto below = plainMovementElement(QStringLiteral("A rat arrives from below."));
     QVERIFY(below.has_value());
     QCOMPARE(below->direction, std::string{"down"});
-    const auto riding = plainMovementElement(QStringLiteral("*Stolb* leaves west riding a hungry warg."));
+    const auto riding = plainMovementElement(
+        QStringLiteral("*Stolb* leaves west riding a hungry warg."));
     QVERIFY(riding.has_value());
     QCOMPARE(riding->direction, std::string{"west"});
     // No way named, or another shape: nothing.
     QVERIFY(!plainMovementElement(QStringLiteral("An old man leaves with a sigh.")).has_value());
     QVERIFY(!plainMovementElement(QStringLiteral("You are hungry.")).has_value());
-    QVERIFY(!plainMovementElement(QStringLiteral("The coach from Tharbad has arrived.")).has_value());
+    QVERIFY(
+        !plainMovementElement(QStringLiteral("The coach from Tharbad has arrived.")).has_value());
 }
 
 QTEST_MAIN(TestXmlElements)

@@ -5,7 +5,6 @@
         "frost": "very",
         "ice": "none",
         "room": {
-            "externalId": 1,
             "serverId": 812345
         },
         "snow": "lot"

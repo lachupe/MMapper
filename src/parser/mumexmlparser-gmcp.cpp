@@ -2,13 +2,7 @@
 // Copyright (C) 2024 The MMapper Authors
 
 #include "../global/CaseUtils.h"
-#include "../group/mmapper2group.h"
-#include "../map/ExitsFlags.h"
-#include "../map/ParseTree.h"
 #include "../map/PromptFlags.h"
-#include "../map/RawRoom.h"
-#include "../map/parseevent.h"
-#include "../mapdata/mapdata.h"
 #include "../proxy/GmcpMessage.h"
 #include "abstractparser.h"
 #include "mumexmlparser.h"
@@ -67,25 +61,12 @@ void MumeXmlParser::slot_parseGmcpInput(const GmcpMessage &msg)
     }
     const auto &obj = *pObj;
 
-    if (msg.isCharStatusVars()) {
-        parseGmcpStatusVars(obj);
-    } else if (msg.isCharVitals()) {
+    if (msg.isCharVitals()) {
         parseGmcpCharVitals(obj);
     } else if (msg.isEventMoved()) {
         parseGmcpEventMoved(obj);
     } else if (msg.isRoomInfo()) {
         parseGmcpRoomInfo(obj);
-    }
-}
-
-void MumeXmlParser::parseGmcpStatusVars(const JsonObj &obj)
-{
-    // "Char.StatusVars {\"race\":\"Troll\",\"subrace\":\"Cave Troll\"}"
-    if (auto race = obj.getString("race")) {
-        auto &trollExitMapping = m_commonData.trollExitMapping;
-        trollExitMapping = areEqualAsLowerUtf8(race->toUtf8().toStdString(), "Troll");
-        log("Parser",
-            QString("%1 troll exit mapping").arg(trollExitMapping ? "Enabling" : "Disabling"));
     }
 }
 
@@ -207,50 +188,16 @@ NODISCARD static RoomDesc getRoomDesc(const JsonObj &obj)
     return RoomDesc{};
 }
 
-struct NODISCARD Misc final
+/// The exits Room.Info lists: which there are, which are hidden, and MUME's id of the room each
+/// leads to where it says.
+NODISCARD static RoomInfoExits getExits(const JsonObj &obj, const ServerRoomId room)
 {
-    enum class DoorStateEnum { CLOSED, OPEN, BROKEN };
-    using DoorStates = EnumIndexedArray<DoorStateEnum, ExitDirEnum, NUM_EXITS>;
-    DoorStates doors{};
-    RawExits exits{};
-    ConnectedRoomFlagsType connectedRoomFlags{};
-    ServerExitIds exitIds{};
-};
-
-static void processOneFlag(const QString &flag,
-                           const ExitDirEnum d,
-                           RawExit &exit,
-                           ConnectedRoomFlagsType &connectedRoomFlags,
-                           Misc::DoorStateEnum &door)
-{
-    if (flag == "hidden") {
-        exit.addDoorFlags(DoorFlagEnum::HIDDEN);
-    } else if (flag == "broken") {
-        door = Misc::DoorStateEnum::BROKEN;
-    } else if (flag == "closed") {
-        door = Misc::DoorStateEnum::CLOSED;
-    } else if (flag == "climb-down" || flag == "climb-up") {
-        exit.addExitFlags(ExitFlagEnum::CLIMB);
-    } else if (flag == "road" || flag == "trail") {
-        exit.addExitFlags(ExitFlagEnum::ROAD);
-    } else if (flag == "sundeath" || flag == "sunny") {
-        connectedRoomFlags.setDirectSunlight(d, DirectSunlightEnum::SAW_DIRECT_SUN);
-    } else if (flag == "water") {
-        // TODO: Not useful as of now
-    } else {
-        const char dir[2] = {lowercaseDirection(d)[0], char_consts::C_NUL};
-        qWarning().noquote() << "exit" << dir << "has unknown flag:" << flag;
-    }
-}
-
-NODISCARD static Misc getMisc(const JsonObj &obj, const ServerRoomId room, bool isTrollMode)
-{
+    RoomInfoExits result{};
     auto exits = obj.getObject("exits");
     if (!exits) {
-        return {};
+        return result;
     }
 
-    Misc result;
     for (const ExitDirEnum d : ALL_EXITS_NESWUD) {
         const char dir[2] = {lowercaseDirection(d)[0], char_consts::C_NUL};
         const auto optExit = exits->getObject(dir);
@@ -258,8 +205,8 @@ NODISCARD static Misc getMisc(const JsonObj &obj, const ServerRoomId room, bool 
             continue;
         }
 
-        RawExit &currentExit = result.exits[d];
-        currentExit.addExitFlags(ExitFlagEnum::EXIT);
+        RoomInfoExit &currentExit = result[d];
+        currentExit.exists = true;
 
         const JsonObj &exit = *optExit;
         const auto optTo = exit.getInt("id");
@@ -269,59 +216,19 @@ NODISCARD static Misc getMisc(const JsonObj &obj, const ServerRoomId room, bool 
                 qInfo().noquote() << "EXIT from" << room.asUint32() << dir << "to"
                                   << asServerId(to).asUint32();
             }
-            result.exitIds[d] = asServerId(to);
-            // REVISIT: Add a ServerRawExit instead of using exitIds?
-            // currentExit.getOutgoingSet().insert(asServerId(to));
-        }
-
-        const auto optDoorName = exit.getString("name");
-        if (optDoorName) {
-            const QString &doorName = *optDoorName;
-            if (verbose_debugging) {
-                qInfo().noquote() << "exit" << dir << "name:" << doorName;
-            }
-            currentExit.addExitFlags(ExitFlagEnum::DOOR);
-            currentExit.setDoorName(mmqt::makeDoorName(doorName));
-            auto &currentDoor = result.doors.at(d);
-            currentDoor = Misc::DoorStateEnum::OPEN;
+            currentExit.to = asServerId(to);
         }
 
         const auto optFlags = exit.getArray("flags");
         if (!optFlags) {
             continue;
         }
-
         for (const JsonValue &pflag : *optFlags) {
-            if (auto optString = pflag.getString()) {
-                const QString flag = optString.value();
-                processOneFlag(flag, d, currentExit, result.connectedRoomFlags, result.doors.at(d));
+            if (auto optString = pflag.getString(); optString && *optString == "hidden") {
+                currentExit.hidden = true;
             }
         }
     }
-
-    // Orcs and trolls can detect exits with direct sunlight
-    auto &connectedFlags = result.connectedRoomFlags;
-    if (connectedFlags.hasAnyDirectSunlight() || isTrollMode) {
-        for (const ExitDirEnum alt_dir : ALL_EXITS_NESWUD) {
-            const auto &eThisExit = result.exits[alt_dir];
-            const auto eThisClosed = eThisExit.exitIsDoor()
-                                     && result.doors.at(alt_dir) == Misc::DoorStateEnum::CLOSED;
-
-            // Do not flag indirect sunlight if there was a closed door, no exit, or we saw direct sunlight
-            if (!eThisExit.exitIsExit() || eThisClosed
-                || connectedFlags.hasDirectSunlight(alt_dir)) {
-                continue;
-            }
-
-            // Flag indirect sun
-            connectedFlags.setDirectSunlight(alt_dir, DirectSunlightEnum::SAW_NO_DIRECT_SUN);
-        }
-        connectedFlags.setValid();
-    }
-    if (isTrollMode) {
-        connectedFlags.setTrollMode();
-    }
-
     return result;
 }
 
@@ -418,10 +325,7 @@ void MumeXmlParser::parseGmcpRoomInfo(const JsonObj &obj)
     m_commonData.roomName = getRoomName(obj);
     m_commonData.roomDesc = getRoomDesc(obj);
 
-    const auto misc = getMisc(obj, m_serverId, m_commonData.trollExitMapping);
-    m_commonData.connectedRoomFlags = misc.connectedRoomFlags;
-    m_commonData.roomExits = misc.exits;
-    m_commonData.exitIds = misc.exitIds;
+    m_commonData.roomExits = getExits(obj, m_serverId);
 
     m_eventReady = true;
 }

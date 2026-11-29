@@ -255,7 +255,8 @@ private:
     /// one prompt old; empty otherwise.
     NODISCARD QString freshAimDir(std::initializer_list<const char *> verbs) const;
     /// `soft`: a plain "closed" that must not overwrite locked, iced, blocked or molten.
-    void set(size_t index, DoorStateEnum state, int64_t now, bool soft = false, const QString &by = {});
+    void set(
+        size_t index, DoorStateEnum state, int64_t now, bool soft = false, const QString &by = {});
     void applyExit(const DoorExit &exit, int64_t now);
     NODISCARD std::optional<RoomDoors> changed(int64_t now);
     void sort();

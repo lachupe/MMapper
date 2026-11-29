@@ -6,9 +6,7 @@
 #include "../src/global/Charset.h"
 #include "../src/global/TextUtils.h"
 #include "../src/global/parserutils.h"
-#include "../src/map/RawExit.h"
 #include "../src/map/mmapper2room.h"
-#include "../src/map/parseevent.h"
 #include "../src/map/sanitizer.h"
 
 #include <QDebug>
@@ -77,131 +75,17 @@ void TestParser::toAsciiTest()
     }
 }
 
-static QDebug operator<<(QDebug debug, const ExitDirEnum dir)
+void TestParser::roomTextTest()
 {
-#define X_CASE(UPPER) \
-    case ExitDirEnum::UPPER: \
-        return debug << "ExitDirEnum::" #UPPER
-    switch (dir) {
-        X_CASE(NORTH);
-        X_CASE(SOUTH);
-        X_CASE(EAST);
-        X_CASE(WEST);
-        X_CASE(UP);
-        X_CASE(DOWN);
-        X_CASE(UNKNOWN);
-        X_CASE(NONE);
-    default:
-        return debug << "*error*";
-    }
-#undef X_CASE
-}
-
-static QDebug operator<<(QDebug debug, const ExitFlagEnum flag)
-{
-#define X_CASE(_UPPER, _lower, _Camel, _Friendly) \
-    case ExitFlagEnum::_UPPER: \
-        return debug << "ExitFlagEnum::" #_UPPER;
-    switch (flag) {
-        XFOREACH_EXIT_FLAG(X_CASE)
-    }
-    return debug << "*error*";
-#undef X_CASE
-}
-
-static QDebug operator<<(QDebug debug, const ExitFlags flags)
-{
-    auto &&ns = debug.nospace();
-    ns << "ExitFlags{";
-    auto prefix = "";
-    for (const ExitFlagEnum f : flags) {
-        ns << prefix;
-        prefix = " | ";
-        ns << f;
-    }
-    ns << "}";
-
-    return debug;
-}
-
-static QDebug operator<<(QDebug debug, const ExitsFlagsType f)
-{
-    auto &&ns = debug.nospace();
-    ns << "ExitsFlagsType{";
-    if (f != ExitsFlagsType{}) {
-        ns << ".valid=" << f.isValid();
-        for (const ExitDirEnum dir : ALL_EXITS_NESWUD) {
-            if (const ExitFlags x = f.get(dir); !x.empty()) {
-                ns << ", [" << dir << "] = " << x;
-            }
-        }
-    }
-    ns << "}";
-    return debug;
-}
-
-void TestParser::createParseEventTest()
-{
-    static constexpr auto terrain = RoomTerrainEnum::INDOORS;
-    auto check = [](const RoomName &roomName,
-                    const RoomDesc &parsedRoomDescription,
-                    const PromptFlagsType pFlags,
-                    const size_t expectSkipped) {
-        RoomContents roomContents = mmqt::makeRoomContents("Contents");
-        ConnectedRoomFlagsType cFlags;
-        cFlags.setValid();
-        const ParseEvent e = ParseEvent::createEvent(CommandEnum::NORTH,
-                                                     INVALID_SERVER_ROOMID,
-                                                     RoomArea{},
-                                                     roomName,
-                                                     parsedRoomDescription,
-                                                     roomContents,
-                                                     ServerExitIds{},
-                                                     terrain,
-                                                     RawExits{},
-                                                     pFlags,
-                                                     cFlags);
-
-        if ((false)) {
-            qDebug() << e;
-        }
-        QCOMPARE(e.getRoomName(), sanitize(roomName));
-        QCOMPARE(e.getRoomDesc(), sanitize(parsedRoomDescription));
-        QCOMPARE(e.getRoomContents(), sanitize(roomContents));
-        if (e.getExitsFlags() != ExitsFlagsType{}) {
-            qInfo() << e.getExitsFlags() << " vs " << ExitsFlagsType{};
-        }
-        QCOMPARE(e.getExitsFlags(), ExitsFlagsType{});
-        QCOMPARE(e.getPromptFlags(), pFlags);
-        QCOMPARE(e.getConnectedRoomFlags(), cFlags);
-
-        QCOMPARE(e.getMoveType(), CommandEnum::NORTH);
-        QCOMPARE(e.getNumSkipped(), expectSkipped);
-    };
-
-    const auto name = RoomName{"Room"};
-    const auto desc = makeRoomDesc("Description");
-    const auto promptFlags = std::invoke([]() -> PromptFlagsType {
-        PromptFlagsType pf{};
-        pf.setValid();
-        return pf;
-    });
-
-    // all 3 valid
-    check(name, desc, promptFlags, 0);
-
-    // one missing
-    check(name, desc, {}, 1);
-    check(name, {}, promptFlags, 1);
-    check({}, desc, promptFlags, 1);
-
-    // two missing
-    check(name, {}, {}, 2);
-    check({}, desc, {}, 2);
-    check({}, {}, promptFlags, 2);
-
-    // all three missing
-    check({}, {}, {}, 3);
+    // What the parser keeps of a room display: the same text the map's sanitizer made of it.
+    const auto name = mmqt::makeRoomName("Room");
+    const auto desc = mmqt::makeRoomDesc("Description");
+    const auto contents = mmqt::makeRoomContents("Contents");
+    QCOMPARE(name, sanitize(name));
+    QCOMPARE(desc, sanitize(desc));
+    QCOMPARE(contents, sanitize(contents));
+    QCOMPARE(name.toQString(), QString("Room"));
+    QCOMPARE(desc.toQString(), QString("Description\n"));
 }
 
 QTEST_MAIN(TestParser)

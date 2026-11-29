@@ -9,54 +9,31 @@
 #include "../global/AnsiOstream.h"
 #include "../global/StringView.h"
 #include "../global/TextUtils.h"
-#include "../group/GroupManagerApi.h"
-#include "../group/mmapper2character.h"
 #include "../map/CommandId.h"
-#include "../map/ConnectedRoomFlags.h"
-#include "../map/DoorFlags.h"
-#include "../map/ExitFieldVariant.h"
-#include "../map/ExitsFlags.h"
 #include "../map/PromptFlags.h"
-#include "../map/RawRoom.h"
-#include "../map/RoomFieldVariant.h"
-#include "../map/RoomHandle.h"
 #include "../map/mmapper2room.h"
-#include "../map/parseevent.h"
-#include "../mapdata/roomselection.h"
 #include "../proxy/ProxyParserApi.h"
 #include "../proxy/telnetfilter.h"
-#include "../timers/CTimers.h"
 #include "AbstractParser-Utils.h"
 #include "Action.h"
 #include "CommandQueue.h"
 #include "DoorAction.h"
+#include "RoomPosition.h"
 #include "SendToUserSourceEnum.h"
 
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <ostream>
 #include <string>
 #include <vector>
 
-#include <QArgument>
 #include <QObject>
-#include <QQueue>
-#include <QTimer>
-#include <QVariant>
+#include <QString>
 
-class CTimers;
-class Coordinate;
 class GameObserver;
-class HotkeyManager;
-class MapData;
 class MumeClock;
-class RoomFieldVariant;
-class RoomFilter;
-
-namespace syntax {
-class Sublist;
-}
 
 struct NODISCARD AbstractParserOutputs
 {
@@ -71,70 +48,22 @@ public:
     {
         virt_onSendToUser(source, msg, goAhead);
     }
-    // sent to MapCanvas
-    void onMapChanged() { virt_onMapChanged(); }
-    // sent to MapCanvas
-    void onGraphicsSettingsChanged() { virt_onGraphicsSettingsChanged(); }
-    // sent to PathMachine
-    void onReleaseAllPaths() { virt_onReleaseAllPaths(); }
-    // sent to MainWindow's log
+    // sent to the log
     void onLog(const QString &mod, const QString &msg) { virt_onLog(mod, msg); }
-    // sent to PathMachine
-    // for main move/search algorithm
-    // REVISIT: can we remove the signal wrapper?
-    void onHandleParseEvent(const SigParseEvent &parseEvent)
-    {
-        virt_onHandleParseEvent(parseEvent);
-    }
-    // for map
-    void onShowPath(const CommandQueue &path) { virt_onShowPath(path); }
-    // sent to MapCanvas
-    // REVISIT: can we remove the signal wrapper?
-    void onNewRoomSelection(const SigRoomSelection &roomSelection)
-    {
-        virt_onNewRoomSelection(roomSelection);
-    }
-    // sent to MainWindow
-    // for commands that set the mode (emulation, play, map)
-    // these are connected to MainWindow
-    void onSetMode(const MapModeEnum mode) { virt_onSetMode(mode); }
 
 private:
-    // sent to MudTelnet
     virtual void virt_onSendToMud(const QString &) = 0;
-    // sent to UserTelnet
     virtual void virt_onSendToUser(SendToUserSourceEnum source, const QString &, bool goAhead) = 0;
-    // sent to MapCanvas
-    virtual void virt_onMapChanged() = 0;
-    // sent to MapCanvas
-    virtual void virt_onGraphicsSettingsChanged() = 0;
-    // sent to PathMachine
-    virtual void virt_onReleaseAllPaths() = 0;
-    // sent to MainWindow's log
     virtual void virt_onLog(const QString &mod, const QString &msg) = 0;
-    // sent to PathMachine
-    // for main move/search algorithm
-    // REVISIT: can we remove the signal wrapper?
-    virtual void virt_onHandleParseEvent(const SigParseEvent &parseEvent) = 0;
-    // for map
-    virtual void virt_onShowPath(const CommandQueue &) = 0;
-    // sent to MapCanvas
-    // REVISIT: can we remove the signal wrapper?
-    virtual void virt_onNewRoomSelection(const SigRoomSelection &roomSelection) = 0;
-    // sent to MainWindow
-    // for commands that set the mode (emulation, play, map)
-    // these are connected to MainWindow
-    virtual void virt_onSetMode(MapModeEnum) = 0;
 };
 
 struct NODISCARD ParserCommonData final
 {
 public:
     QString exits; // nullString
-    RawExits roomExits;
-    ServerExitIds exitIds;
+    /// The exits of the last Room.Info.
+    RoomInfoExits roomExits{};
     PromptFlagsType promptFlags;
-    ConnectedRoomFlagsType connectedRoomFlags;
     RoomTerrainEnum terrain = RoomTerrainEnum::UNDEFINED;
 
     // REVISIT: Is there any point to having a distinction between null and empty?
@@ -145,18 +74,9 @@ public:
 
 public:
     QString lastPrompt;
+    /// The movement commands sent that MUME has not answered yet.
     CommandQueue queue;
     bool overrideSendPrompt = false;
-    bool trollExitMapping = false;
-
-public:
-    // accessed by initActionMap
-    CTimers &timers;
-
-public:
-    explicit ParserCommonData(CTimers &t)
-        : timers{t}
-    {}
 };
 
 class NODISCARD_QOBJECT ParserCommon : public QObject
@@ -165,39 +85,22 @@ class NODISCARD_QOBJECT ParserCommon : public QObject
 
 protected:
     MumeClock &m_mumeClock;
-    MapData &m_mapData;
-
-protected:
-    GroupManagerApi &m_group;
-    HotkeyManager &m_hotkeyManager;
-    ProxyUserGmcpApi &m_proxyUserGmcp;
     AbstractParserOutputs &m_outputs;
-
-protected:
     ParserCommonData &m_commonData;
 
 protected:
     explicit ParserCommon(QObject *const parent,
                           MumeClock &mumeClock,
-                          MapData &mapData,
-                          GroupManagerApi &group,
-                          HotkeyManager &hotkeyManager,
-                          ProxyUserGmcpApi &proxyUserGmcp,
                           AbstractParserOutputs &outputs,
                           ParserCommonData &commonData)
         : QObject{parent}
         , m_mumeClock{mumeClock}
-        , m_mapData{mapData}
-        , m_group{group}
-        , m_hotkeyManager{hotkeyManager}
-        , m_proxyUserGmcp{proxyUserGmcp}
         , m_outputs{outputs}
         , m_commonData{commonData}
     {}
 
 protected:
     NODISCARD CommandQueue &getQueue() { return m_commonData.queue; }
-    NODISCARD CTimers &getTimers() { return m_commonData.timers; }
 
 protected:
     void log(const QString &a, const QString &b) { m_outputs.onLog(a, b); }
@@ -229,51 +132,9 @@ public:
         sendToUser(source, s, false);
     }
 
-    // nearly all AnsiOstream formatted sends will be "FromMMapper".
-    void sendToUser(const std::function<void(AnsiOstream &)> &callback,
-                    SendToUserSourceEnum source = SendToUserSourceEnum::FromMMapper);
-    void sendToUser(SendToUserSourceEnum source, const std::function<void(AnsiOstream &)> &callback)
-    {
-        sendToUser(callback, source);
-    }
-
-protected:
-    void onNewRoomSelection(const SigRoomSelection &roomSelection)
-    {
-        m_outputs.onNewRoomSelection(roomSelection);
-    }
-
 public:
+    /// MUME's last prompt again, or "?>" before MUME has sent one.
     void sendPromptToUser();
-
-public:
-    void sendPromptToUser(const RoomHandle &r);
-    void sendPromptToUser(char light, char terrain);
-    void sendPromptToUser(RoomLightEnum lightType, RoomTerrainEnum terrainType);
-
-protected:
-    void onHandleParseEvent(const SigParseEvent &parseEvent)
-    {
-        m_outputs.onHandleParseEvent(parseEvent);
-    }
-
-protected:
-    void emulateExits(AnsiOstream &, CommandEnum move);
-    void sendRoomExitsInfoToUser(AnsiOstream &, const RoomHandle &r);
-    void sendRoomExitsInfoToUser(const RoomHandle &r);
-
-protected:
-    NODISCARD RoomId getNextPosition() const;
-    NODISCARD RoomId getTailPosition() const;
-    NODISCARD RoomHandle getTailHandle() const;
-
-protected:
-    void pathChanged() { m_outputs.onShowPath(m_commonData.queue); }
-    void onReleaseAllPaths() { m_outputs.onReleaseAllPaths(); }
-
-protected:
-    // accesses m_queue
-    void clearQueue();
 };
 
 class MumeXmlParserBase : public ParserCommon
@@ -284,20 +145,9 @@ private:
 protected:
     explicit MumeXmlParserBase(QObject *const parent,
                                MumeClock &mumeClock,
-                               MapData &mapData,
-                               GroupManagerApi &group,
-                               HotkeyManager &hotkeyManager,
-                               ProxyUserGmcpApi &proxyUserGmcp,
                                AbstractParserOutputs &outputs,
                                ParserCommonData &parserCommonData)
-        : ParserCommon{parent,
-                       mumeClock,
-                       mapData,
-                       group,
-                       hotkeyManager,
-                       proxyUserGmcp,
-                       outputs,
-                       parserCommonData}
+        : ParserCommon{parent, mumeClock, outputs, parserCommonData}
     {
         initActionMap();
     }
@@ -314,25 +164,17 @@ public:
     // accesses m_lastPrompt and m_queue,
     // but it's also only called from the proxy.
     void onReset();
-    void onForcedPositionChange();
 };
 
+/// The player's input on its way to MUME: MMapper's own commands (the command prefix, "_" by
+/// default) are answered here, and the movement commands are counted for the parser.
 // TODO: rename this to UserInputParser
 class NODISCARD_QOBJECT AbstractParser final : public ParserCommon
 {
     Q_OBJECT
 
 private:
-    class ParseRoomHelper;
-
-private:
     ProxyMudConnectionApi &m_proxyMudConnection;
-
-private:
-    // NOTE: This is only shared because std::unique_ptr<> does not play nice with opaque types,
-    // and the definition of ParseRoomHelper is not visible to the ctor. Nothing besides
-    // parseRoom() should ever have any reason to use this pointer!
-    std::shared_ptr<ParseRoomHelper> m_parseRoomHelper;
 
 public:
     using HelpCallback = std::function<void(const std::string &name)>;
@@ -354,41 +196,24 @@ private:
         return g_prefixChar;
     }
 
-private:
-    QTimer m_offlineCommandTimer;
-    GameObserver &m_gameObserver;
-
 public:
-    explicit AbstractParser(MapData &,
-                            MumeClock &,
+    explicit AbstractParser(MumeClock &,
                             ProxyMudConnectionApi &,
-                            ProxyUserGmcpApi &,
-                            GroupManagerApi &,
-                            HotkeyManager &,
                             QObject *parent,
                             AbstractParserOutputs &outputs,
-                            ParserCommonData &commonData,
-                            GameObserver &gameObserver);
+                            ParserCommonData &commonData);
     ~AbstractParser() override;
 
     void doMove(CommandEnum cmd);
 
 protected:
-    void offlineCharacterMove(CommandEnum direction);
-    void offlineCharacterMove() { offlineCharacterMove(CommandEnum::UNKNOWN); }
-    void sendRoomInfoToUser(const RoomHandle &);
-
     // command handling
     void performDoorCommand(ExitDirEnum direction, DoorActionEnum action);
 
 public:
     NODISCARD bool parseUserCommands(const QString &command);
 
-    void searchCommand(const RoomFilter &f);
-    void dirsCommand(const RoomFilter &f);
-
 private:
-    void setMode(const MapModeEnum mode) { m_outputs.onSetMode(mode); }
     void parseSpecialCommand(StringView);
     NODISCARD bool parseSimpleCommand(const QString &str);
 
@@ -398,9 +223,7 @@ private:
     /// out; sent at once, on the player's command only. See ExitLookTracker.
     void doLookExits();
     void showHelp();
-    void showMiscHelp();
     void showCommandPrefix();
-    void showSyntax(const char *rest);
     void showHelpCommands(bool showAbbreviations);
 
     void showHeader(const QString &s);
@@ -408,25 +231,11 @@ private:
     NODISCARD ExitDirEnum tryGetDir(StringView &words);
 
     void parseSetCommand(StringView view);
-    void parseDirections(StringView view);
-    void parseSearch(StringView view);
 
     NODISCARD bool setCommandPrefix(char prefix);
 
-    void openVoteURL();
-    void doBackCommand();
-    void doConfig(StringView view);
-    void doTasksCommand(StringView args);
-
-    NODISCARD bool isConnected();
     void doConnectToHost();
     void doDisconnectFromHost();
-    void doMapCommand(StringView rest);
-    void doRemoveDoorNamesCommand();
-    void doMapDiff();
-    void doGenerateBaseMap();
-    void doSearchCommand(StringView view);
-    void doGetDirectionsCommand(StringView view);
 
     void initSpecialCommandMap();
     void addSpecialCommand(const char *s,
@@ -436,11 +245,6 @@ private:
     NODISCARD bool evalSpecialCommandMap(StringView args);
 
     void parseHelp(StringView words);
-    void parseHotkey(StringView input);
-    void parseMark(StringView input);
-    void parseRoom(StringView input);
-    void parseGroup(StringView input);
-    void parseTimer(StringView input);
 
     NODISCARD bool parseDoorAction(DoorActionEnum dat, StringView words);
 
@@ -452,39 +256,15 @@ public:
     }
     inline void sendOkToUser() { send_ok(*this); }
 
-protected:
-    void mapChanged() { m_outputs.onMapChanged(); }
-
 private:
-    void graphicsSettingsChanged() { m_outputs.onGraphicsSettingsChanged(); }
-
     void sendToMud(const QByteArray &msg) = delete;
     void sendToMud(const QString &msg) { m_outputs.onSendToMud(msg); }
 
 private:
-    void eval(std::string_view name,
-              const std::shared_ptr<const syntax::Sublist> &syntax,
-              StringView input);
-
-private:
-    NODISCARD RoomId getCurrentRoomId() const;
-    NODISCARD RoomId getOtherRoom(int otherRoomId) const;
-    NODISCARD RoomId getOptionalOtherRoom(const Vector &v, size_t index) const;
-
-    void applySingleChange(const Change &change);
-    void applyChanges(const ChangeList &changes);
-    void doOfflineCharacterMove();
-
-private:
     void executeMudCommand(const QString &command);
-    void timersUpdate(const std::string &text);
 
 public slots:
     void slot_parseNewUserInput(const TelnetData &);
 };
 
 NODISCARD extern QString normalizeStringCopy(QString str);
-
-namespace test {
-extern void testAbstractParser();
-} // namespace test

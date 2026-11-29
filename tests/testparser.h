@@ -16,7 +16,7 @@ public:
 
 private Q_SLOTS:
     // ParserUtils
-    static void createParseEventTest();
+    static void roomTextTest();
     static void removeAnsiMarksTest();
     static void toAsciiTest();
 };

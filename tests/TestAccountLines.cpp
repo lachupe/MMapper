@@ -69,8 +69,8 @@ void TestAccountLines::menuTest()
         names.append(command.name);
     }
     QCOMPARE(names,
-             (QStringList{"add", "create", "play", "time", "list", "move", "pass", "help", "menu",
-                          "bye"}));
+             (QStringList{
+                 "add", "create", "play", "time", "list", "move", "pass", "help", "menu", "bye"}));
 
     const AccountMenuCommand &play = menu.commands.at(2);
     QCOMPARE(play.usage, QStringLiteral("Play <name>"));
@@ -179,8 +179,20 @@ void TestAccountLines::menu2026Test()
         names.append(command.name);
     }
     QCOMPARE(names,
-             (QStringList{"create", "play", "time", "list", "move", "password", "add", "info",
-                          "practice", "link", "lag", "help", "menu", "quit"}));
+             (QStringList{"create",
+                          "play",
+                          "time",
+                          "list",
+                          "move",
+                          "password",
+                          "add",
+                          "info",
+                          "practice",
+                          "link",
+                          "lag",
+                          "help",
+                          "menu",
+                          "quit"}));
     QCOMPARE(menu.commands.at(1).usage, QStringLiteral("play <name>"));
     QCOMPARE(menu.commands.at(1).help, QStringLiteral("Play the character <name>"));
     QCOMPARE(menu.commands.at(3).usage, QStringLiteral("list [<sort>] [-- <format>]"));
@@ -326,40 +338,40 @@ namespace {
 // The user's `list` of 2026-10-02 (hosts replaced by "host.example"): the header with its
 // "Sub" column, MUME's pager after twenty rows, and the rest after the player's Return.
 const std::vector<const char *> LIST_2026_FIRST_PAGE = {
-        "Characters in account \"dmitry\"",
-        "Name         Rce Sub Lvl   Logon Area     Rent    Delete Host",
-        "Porien                Mc 11 days Valinor    free   never host.example",
-        "Agronom      man dún  29  2 yrs  Valinor    free retired host.example",
-        "Broga        man roh C34  3 yrs  Valinor    free retired host.example",
-        "Druin        dwa      41  3 yrs  Valinor    free retired host.example",
-        "Duj          man eri W30  3 yrs  Rivendl    free retired host.example",
-        "Ennor        dwa fir  71 11 mths Valinor    free retired host.example",
-        "Finadriel    elf nol T31  3 yrs  Valinor    free retired host.example",
-        "Idwar        man eri  02  3 days Fornost  8 mths 13 days host.example",
-        "Lator        h-e      43  2 yrs  Valinor    free retired host.example",
-        "Rumata       dwa     W68  2 yrs  Rivendl    free retired host.example",
-        "Tauriel      elf sil  28  1 yrs  Valinor    free retired host.example",
-        "Vasilisa     elf sil  44  3 yrs  Rivendl    free retired host.example",
-        "Azazello     orc tar 100  1 yrs  DolGldr    free retired host.example",
-        "Baba         orc tar  50  3 yrs  DolGldr    free retired host.example",
-        "Bimba        tro cav W31  3 yrs  DolGldr    free retired host.example",
-        "Burunduk     tro cav W34  3 yrs  DolGldr    free retired host.example",
-        "Gjurza       orc tar  56  3 yrs  DolGldr    free retired host.example",
-        "Kochurma     orc tar W55  3 yrs  DolGldr    free retired host.example",
-        "Kolbasjenish  bn      57  1 yrs  DolGldr    free retired host.example",
-        "Sardar       orc tar  50  3 yrs  DolGldr    free retired host.example",
-        "",
-        "*** Return: continue, b: back, r: redisplay, q: quit (84%) *** ",
-        "> ",
-        PROMPT,
+    "Characters in account \"dmitry\"",
+    "Name         Rce Sub Lvl   Logon Area     Rent    Delete Host",
+    "Porien                Mc 11 days Valinor    free   never host.example",
+    "Agronom      man dún  29  2 yrs  Valinor    free retired host.example",
+    "Broga        man roh C34  3 yrs  Valinor    free retired host.example",
+    "Druin        dwa      41  3 yrs  Valinor    free retired host.example",
+    "Duj          man eri W30  3 yrs  Rivendl    free retired host.example",
+    "Ennor        dwa fir  71 11 mths Valinor    free retired host.example",
+    "Finadriel    elf nol T31  3 yrs  Valinor    free retired host.example",
+    "Idwar        man eri  02  3 days Fornost  8 mths 13 days host.example",
+    "Lator        h-e      43  2 yrs  Valinor    free retired host.example",
+    "Rumata       dwa     W68  2 yrs  Rivendl    free retired host.example",
+    "Tauriel      elf sil  28  1 yrs  Valinor    free retired host.example",
+    "Vasilisa     elf sil  44  3 yrs  Rivendl    free retired host.example",
+    "Azazello     orc tar 100  1 yrs  DolGldr    free retired host.example",
+    "Baba         orc tar  50  3 yrs  DolGldr    free retired host.example",
+    "Bimba        tro cav W31  3 yrs  DolGldr    free retired host.example",
+    "Burunduk     tro cav W34  3 yrs  DolGldr    free retired host.example",
+    "Gjurza       orc tar  56  3 yrs  DolGldr    free retired host.example",
+    "Kochurma     orc tar W55  3 yrs  DolGldr    free retired host.example",
+    "Kolbasjenish  bn      57  1 yrs  DolGldr    free retired host.example",
+    "Sardar       orc tar  50  3 yrs  DolGldr    free retired host.example",
+    "",
+    "*** Return: continue, b: back, r: redisplay, q: quit (84%) *** ",
+    "> ",
+    PROMPT,
 };
 const std::vector<const char *> LIST_2026_REST = {
-        "Shaihulut    tro cav  26  4 yrs  Warrens forever retired host.example",
-        "Vsevolod     orc tar  40  3 yrs  GoblinT forever retired host.example",
-        "Woland        bn     100  9 mths DolGldr    free retired host.example",
-        "Abramovich   zau      37 11 yrs  Misties    free retired host.example",
-        "",
-        "Account> ",
+    "Shaihulut    tro cav  26  4 yrs  Warrens forever retired host.example",
+    "Vsevolod     orc tar  40  3 yrs  GoblinT forever retired host.example",
+    "Woland        bn     100  9 mths DolGldr    free retired host.example",
+    "Abramovich   zau      37 11 yrs  Misties    free retired host.example",
+    "",
+    "Account> ",
 };
 
 } // namespace
@@ -524,8 +536,8 @@ void TestAccountLines::listPagerTest()
                 .empty());
 
     // The pager's line is read wherever it stands; elsewhere it is nothing.
-    QCOMPARE(parseAccountPagerLine(QStringLiteral(
-                 "*** Return: continue, b: back, r: redisplay, q: quit (84%) *** ")),
+    QCOMPARE(parseAccountPagerLine(
+                 QStringLiteral("*** Return: continue, b: back, r: redisplay, q: quit (84%) *** ")),
              std::optional<int64_t>{84});
     QVERIFY(!parseAccountPagerLine(QStringLiteral("*** Return: continue ***")).has_value());
     AccountLinesTracker idle;
@@ -542,19 +554,21 @@ void TestAccountLines::rowTest()
     QVERIFY(parseAccountCharRow(wide, 14).has_value());
     QVERIFY(!parseAccountCharRow(wide, 13).has_value());
     // No host at all.
-    QVERIFY(parseAccountCharRow(QStringLiteral(
-                                    "Gjurza        orc W40  8 days OrcCave  9 mths   never"),
-                                14)
-                .has_value());
+    QVERIFY(
+        parseAccountCharRow(QStringLiteral("Gjurza        orc W40  8 days OrcCave  9 mths   never"),
+                            14)
+            .has_value());
     // The end of a wrapped host, the header, and a line of the game are not rows.
     QVERIFY(!parseAccountCharRow(QStringLiteral("harburg.de"), 14).has_value());
-    QVERIFY(!parseAccountCharRow(
-                 QStringLiteral("Name          Rce Lvl   Logon Area     Rent    Delete Host"), 14)
+    QVERIFY(!parseAccountCharRow(QStringLiteral(
+                                     "Name          Rce Lvl   Logon Area     Rent    Delete Host"),
+                                 14)
                  .has_value());
-    QVERIFY(!parseAccountCharRow(
-                 QStringLiteral("A large orc is standing here, guarding the door to the north."),
-                 14)
-                 .has_value());
+    QVERIFY(
+        !parseAccountCharRow(QStringLiteral(
+                                 "A large orc is standing here, guarding the door to the north."),
+                             14)
+             .has_value());
     // With the "Sub" column the rest stands four further right; a row of one layout is not
     // a row of the other.
     const QString sub = QStringLiteral(

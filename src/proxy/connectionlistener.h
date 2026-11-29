@@ -18,16 +18,9 @@
 #include <QtGlobal>
 
 class ConnectionListener;
-class MapCanvas;
-class MapData;
-class Mmapper2Group;
-class Mmapper2PathMachine;
 class MumeClock;
-class CTimers;
-class PrespammedPath;
 class Proxy;
 class QObject;
-class RoomManager;
 
 class NODISCARD_QOBJECT ConnectionListenerTcpServer final : public QTcpServer
 {
@@ -57,35 +50,24 @@ public:
     NODISCARD bool hasClient() const { return m_proxy != nullptr; }
 
 private:
-    MapData &m_mapData;
-    Mmapper2PathMachine &m_pathMachine;
-    PrespammedPath &m_prespammedPath;
-    Mmapper2Group &m_groupManager;
     MumeClock &m_mumeClock;
-    CTimers &m_timers;
-    MapCanvas &m_mapCanvas;
     GameObserver &m_gameOberver;
     using ServerList = std::vector<QPointer<ConnectionListenerTcpServer>>;
     ServerList m_servers;
     QPointer<Proxy> m_proxy;
 
 public:
-    explicit ConnectionListener(MapData &,
-                                Mmapper2PathMachine &,
-                                PrespammedPath &,
-                                Mmapper2Group &,
-                                MumeClock &,
-                                CTimers &,
-                                MapCanvas &,
-                                GameObserver &,
-                                QObject *parent);
+    explicit ConnectionListener(MumeClock &, GameObserver &, QObject *parent);
     ~ConnectionListener() final;
 
 public:
+    /// Binds the proxy port (the settings' local port). Throws on failure.
     void listen();
+    /// The proxy's and the parser's log messages ("mod", "message"), on sig_log.
+    void log(const QString &mod, const QString &msg) { emit sig_log(mod, msg); }
 
 private:
-    void log(const QString &msg) { emit sig_log("Listener", msg); }
+    void log(const QString &msg) { log("Listener", msg); }
 
 signals:
     void sig_log(const QString &, const QString &);

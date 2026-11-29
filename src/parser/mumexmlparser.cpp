@@ -14,11 +14,7 @@
 #include "../global/logging.h"
 #include "../global/parserutils.h"
 #include "../map/ExitDirection.h"
-#include "../map/ExitsFlags.h"
-#include "../map/ParseTree.h"
 #include "../map/PromptFlags.h"
-#include "../map/parseevent.h"
-#include "../mapdata/mapdata.h"
 #include "../proxy/GmcpMessage.h"
 #include "../proxy/telnetfilter.h"
 #include "CombatLines.h"
@@ -67,17 +63,12 @@ void appendCodepoint(QString &qs, char32_t c)
 
 } // namespace
 
-MumeXmlParser::MumeXmlParser(MapData &md,
-                             MumeClock &mc,
-                             ProxyMudConnectionApi & /*proxyMudConnection*/,
-                             ProxyUserGmcpApi &proxyGmcp,
-                             GroupManagerApi &group,
+MumeXmlParser::MumeXmlParser(MumeClock &mc,
                              GameObserver &observer,
-                             HotkeyManager &hm,
                              QObject *parent,
                              AbstractParserOutputs &outputs,
                              ParserCommonData &parserCommonData)
-    : MumeXmlParserBase{parent, mc, md, group, hm, proxyGmcp, outputs, parserCommonData}
+    : MumeXmlParserBase{parent, mc, outputs, parserCommonData}
     , m_chunkFrame{observer}
     , m_observer{observer}
 {
@@ -897,15 +888,6 @@ bool MumeXmlParser::element(const QString &line)
                     if (!m_lineFlags.isSnoop()) {
                         m_commonData.roomContents = mmqt::makeRoomContents(m_stringBuffer);
                         m_descriptionReady = true;
-                        if (!m_exitsReady && getConfig().mumeNative.emulatedExits) {
-                            m_exitsReady = true;
-                            std::ostringstream os;
-                            {
-                                AnsiOstream aos{os};
-                                emulateExits(aos, m_move);
-                            }
-                            sendToUser(SendToUserSourceEnum::SimulatedOutput, os.str());
-                        }
                     }
                 }
                 break;
@@ -1019,8 +1001,6 @@ QString MumeXmlParser::characters(QString &ch)
     // replace > and < chars
     decodeXmlEntities(ch);
 
-    const auto &config = getConfig();
-
     QString toUser;
 
     const XmlModeEnum mode = std::invoke([this]() -> XmlModeEnum {
@@ -1039,19 +1019,8 @@ QString MumeXmlParser::characters(QString &ch)
     });
 
     switch (mode) {
-    case XmlModeEnum::NONE: // non room info
-        if (ch.isEmpty()) { // standard end of description parsed
-            if (m_descriptionReady && !m_exitsReady && config.mumeNative.emulatedExits
-                && !m_lineFlags.isSnoop()) {
-                m_exitsReady = true;
-                std::ostringstream os;
-                {
-                    AnsiOstream aos{os};
-                    emulateExits(aos, m_move);
-                }
-                sendToUser(SendToUserSourceEnum::SimulatedOutput, os.str());
-            }
-        } else {
+    case XmlModeEnum::NONE:  // non room info
+        if (!ch.isEmpty()) { // an empty one is the standard end of a description
             m_lineFlags.insert(LineFlagEnum::NONE);
             toUser.append(ch);
         }
@@ -1113,28 +1082,19 @@ void MumeXmlParser::move()
         m_commonData.roomDesc.reset();
     }
 
-    const auto emitEvent = [this]() {
-        // REVISIT: once this isn't a signal/slot anymore, we won't need to create a shared event?
-        auto ev = ParseEvent::createSharedEvent(m_move,
-                                                m_serverId,
-                                                m_commonData.roomArea.value_or(RoomArea{}),
-                                                m_commonData.roomName.value_or(RoomName{}),
-                                                m_commonData.roomDesc.value_or(RoomDesc{}),
-                                                m_commonData.roomContents.value_or(RoomContents{}),
-                                                m_commonData.exitIds,
-                                                m_commonData.terrain,
-                                                m_commonData.roomExits,
-                                                m_commonData.promptFlags,
-                                                m_commonData.connectedRoomFlags);
+    // Where MUME says the player is: its own room id and what Room.Info (or the room display)
+    // named, never a mapped room (MMapper.Map.Position).
+    RoomPosition position;
+    position.serverId = m_serverId;
+    position.name = m_commonData.roomName.value_or(RoomName{}).toQString();
+    position.area = m_commonData.roomArea.value_or(RoomArea{}).toQString();
+    position.terrain = m_commonData.terrain;
+    position.exits = m_commonData.roomExits;
+    m_observer.observeRoomPosition(position);
 
-        onHandleParseEvent(SigParseEvent{ev});
-    };
-
-    emitEvent();
     auto &queue = getQueue();
     if (!queue.isEmpty()) {
         const CommandEnum c = queue.dequeue();
-        pathChanged();
         if (c != m_move) {
             MMLOG() << "[XML parser] move " << getUppercase(m_move) << " doesn't match command "
                     << getUppercase(c);

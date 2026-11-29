@@ -86,7 +86,8 @@ void TestExitLooks::answerKindsTest()
     // A description and its door's line: log-2005.09.05-19.23.16.txt:108228-108230
     done = exchange(tracker,
                     "l w",
-                    {{"A really ugly wall of thorns. It seems to be very harmful to touch.", L::TEXT},
+                    {{"A really ugly wall of thorns. It seems to be very harmful to touch.",
+                      L::TEXT},
                      {"The thorns is open.", L::TEXT}});
     QCOMPARE(done[0].kind, K::DESCRIPTION);
     QCOMPARE(done[0].text,
@@ -137,9 +138,7 @@ void TestExitLooks::asyncPromptTest()
     ExitLookTracker tracker;
     tracker.receiveCommand("l n");
     tracker.receiveCommand("l e");
-    auto done = exchange(tracker,
-                         nullptr,
-                         {{"Apollo narrates 'insane' in Orkish.", L::ASYNC}});
+    auto done = exchange(tracker, nullptr, {{"Apollo narrates 'insane' in Orkish.", L::ASYNC}});
     QVERIFY(done.empty());
     done = exchange(tracker, nullptr, {{"You see nothing special there...", L::TEXT}});
     QCOMPARE(done.size(), size_t{1});
@@ -159,10 +158,10 @@ void TestExitLooks::fightTest()
 {
     // A blow with its prompt before the answer: log-2005.09.02-23.20.17.txt:7213-7218.
     ExitLookTracker tracker;
-    auto done = exchange(
-        tracker,
-        "l n",
-        {{"You evade *a Dreadful Orc*'s bash, causing him to fall flat on his face.", L::COMBAT}});
+    auto done = exchange(tracker,
+                         "l n",
+                         {{"You evade *a Dreadful Orc*'s bash, causing him to fall flat on his face.",
+                           L::COMBAT}});
     QVERIFY(done.empty());
     done = exchange(tracker, nullptr, {{"The giant, strong wooden is closed.", L::TEXT}});
     QCOMPARE(done.size(), size_t{1});
@@ -183,7 +182,9 @@ void TestExitLooks::otherCommandsTest()
     auto done = exchange(tracker, nullptr, {{"You say 'hi'", L::ASYNC}});
     QVERIFY(done.empty());
     QVERIFY(tracker.waiting());
-    done = exchange(tracker, nullptr, {{"A large patch of thorny brush grows west of here.", L::TEXT}});
+    done = exchange(tracker,
+                    nullptr,
+                    {{"A large patch of thorny brush grows west of here.", L::TEXT}});
     QCOMPARE(done.size(), size_t{1});
     QCOMPARE(done[0].dir, QStringLiteral("west"));
     QVERIFY(!done[0].uncertain);
@@ -244,9 +245,7 @@ void TestExitLooks::roomDisplayTest()
     QCOMPARE(done[0].dropped.size(), qsizetype{3});
 
     // A room display inside the answer's own window is left out of it.
-    done = exchange(tracker,
-                    "l e",
-                    {{"A wide road.", L::TEXT}, {"The Prancing Pony", L::ROOM}});
+    done = exchange(tracker, "l e", {{"A wide road.", L::TEXT}, {"The Prancing Pony", L::ROOM}});
     QCOMPARE(done[0].text, QStringLiteral("A wide road."));
     QCOMPARE(done[0].reasons, list({"room-display"}));
 }

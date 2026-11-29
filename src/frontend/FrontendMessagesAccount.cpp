@@ -4,8 +4,6 @@
 #include "../global/TextUtils.h"
 #include "../global/parserutils.h"
 #include "../map/ExitDirection.h"
-#include "../map/RoomFingerprint.h"
-#include "../map/coordinate.h"
 #include "../map/mmapper2room.h"
 #include "../map/roomid.h"
 #include "FrontendJson.h"

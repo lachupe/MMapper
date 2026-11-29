@@ -148,8 +148,7 @@ const QRegularExpression g_youStop{QStringLiteral(R"(^You stop following (?<w>.+
 // follow the trail up to a hill." (log-2005.09.05-19.23.16.txt:72197) and "You follow a gentle
 // slope downward to some shallow water." (log-2005.12.21-19.59.01.txt:26485). No label is
 // ever shown here.
-const QRegularExpression g_youWentAfter{
-    QStringLiteral(R"(^You follow (?<w>\p{Lu}[\p{L}'\-]+)\.$)")};
+const QRegularExpression g_youWentAfter{QStringLiteral(R"(^You follow (?<w>\p{Lu}[\p{L}'\-]+)\.$)")};
 // Sent away by the leader, "You stop following X." next, or refused at `follow` (the "!"):
 //   Zmej doesn't want you to follow him.             log-2005.09.05-19.23.16.txt:42094 (71 lines)
 //   Pimba doesn't want you to follow her.            log-2005.09.05-19.23.16.txt:67617 (3)
@@ -183,15 +182,15 @@ const QRegularExpression g_unprotects{
 // `order one sleep` (log-2006.02.05-19.56.25.txt:169998), `order harle rest`
 // (log-2006.01.04-22.01.05.txt:11823), a bare `order followers`
 // (log-2005.11.03-21.45.23.txt:2565).
-const QRegularExpression g_orderCommand{
-    QStringLiteral(R"(^ord(?:e|er)?(?:\s+(?<who>\S+)(?:\s+(?<cmd>.+))?)?$)"),
-    QRegularExpression::CaseInsensitiveOption};
+const QRegularExpression
+    g_orderCommand{QStringLiteral(R"(^ord(?:e|er)?(?:\s+(?<who>\S+)(?:\s+(?<cmd>.+))?)?$)"),
+                   QRegularExpression::CaseInsensitiveOption};
 // `label eagle one` (log-2005.11.07-15.57.10.txt:37032), `label 2.trained my`, `lab` in
 // pow/tmp/cmd.pow:16. The one-word `label buh` (pow/binds.pow:3, 5068 in the logs) names
 // nobody a follower could be told by, and is left alone.
-const QRegularExpression g_labelCommand{
-    QStringLiteral(R"(^lab(?:e|el)?\s+(?:(?<n>\d+)\.)?(?<who>\S+)\s+(?<label>\S+)$)"),
-    QRegularExpression::CaseInsensitiveOption};
+const QRegularExpression
+    g_labelCommand{QStringLiteral(R"(^lab(?:e|el)?\s+(?:(?<n>\d+)\.)?(?<who>\S+)\s+(?<label>\S+)$)"),
+                   QRegularExpression::CaseInsensitiveOption};
 
 /// The mounts MUME's stables sell and the logs show led, by name without the article:
 ///   a trained horse (my)   2759 "starts following you"  log-2005.09.05-19.23.16.txt:46811
@@ -603,7 +602,8 @@ FollowerKindEnum CharFollowersTracker::kindOf(const QString &name) const
 CharFollowersTracker::Pending *CharFollowersTracker::firstOrder()
 {
     // What was sent before it had its answer go by unread.
-    while (!m_pending.empty() && m_pending.front().command.type != FollowerCommand::TypeEnum::ORDER) {
+    while (!m_pending.empty()
+           && m_pending.front().command.type != FollowerCommand::TypeEnum::ORDER) {
         m_pending.pop_front();
     }
     return m_pending.empty() ? nullptr : &m_pending.front();
@@ -824,9 +824,9 @@ std::optional<CharFollowers> CharFollowersTracker::readLine(const QString &text,
         return std::nullopt;
     }
     const auto dropPlayer = [this, &line]() {
-        return m_players.removeIf(
-                   [&line](const QString &name) { return sameName(name, line.name); })
-               > 0;
+        return m_players.removeIf([&line](const QString &name) {
+            return sameName(name, line.name);
+        }) > 0;
     };
     if ((line.kind == L::FOLLOWS || line.kind == L::STOPS) && line.leader != QStringLiteral("you")) {
         // "Zmej now follows Rhuka." (log-2005.09.21-01.39.48.txt:29980): one who follows

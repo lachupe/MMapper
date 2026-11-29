@@ -22,33 +22,3 @@ public:
     void connectToMud();
     void disconnectFromMud();
 };
-
-class NODISCARD ProxyUserGmcpApi final
-{
-private:
-    Proxy &m_proxy;
-
-public:
-    explicit ProxyUserGmcpApi(Proxy &proxy)
-        : m_proxy{proxy}
-    {}
-
-public:
-    NODISCARD bool isUserGmcpModuleEnabled(const GmcpModuleTypeEnum &mod) const;
-    void gmcpToUser(const GmcpMessage &msg);
-};
-
-class NODISCARD ProxyMudGmcpApi final
-{
-private:
-    Proxy &m_proxy;
-
-public:
-    explicit ProxyMudGmcpApi(Proxy &proxy)
-        : m_proxy{proxy}
-    {}
-
-public:
-    NODISCARD bool isMudGmcpModuleEnabled(const GmcpModuleTypeEnum &mod) const;
-    void gmcpToMud(const GmcpMessage &msg);
-};

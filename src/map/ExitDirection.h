@@ -3,12 +3,12 @@
 // Copyright (C) 2019 The MMapper Authors
 // Author: Nils Schimmelmann <nschimme@gmail.com> (Jahara)
 
+#include "../global/Flags.h"
 #include "../global/View.h"
-#include "ExitFlags.h"
 
 #include <cstdint>
 
-class Coordinate;
+#include <QChar>
 
 enum class NODISCARD ExitDirEnum : uint8_t {
     NORTH = 0,
@@ -60,5 +60,4 @@ NODISCARD ExitDirEnum dirForChar(QChar dir);
 NODISCARD char charForDir(ExitDirEnum dir);
 } // namespace Mmapper2Exit
 
-NODISCARD extern Coordinate exitDir(ExitDirEnum dir);
 NODISCARD extern std::string_view to_string_view(ExitDirEnum dir);

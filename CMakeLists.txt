@@ -17,11 +17,10 @@ message(STATUS "MMapper version ${MMAPPER_VERSION} (${CMAKE_BUILD_TYPE} distribu
 
 # Options
 option(WITH_ZLIB "zlib compressed old save backwards compatability" ON)
-option(WITH_UPDATER "Check GitHub for new releases" ON)
 if(NOT APPLE AND NOT WIN32)
     option(WITH_OPENSSL "Use OpenSSL for TLS encryption" ON)
 endif()
-option(WITH_WEBSOCKET "Allow connecting to MUME over WebSockets" OFF)
+option(WITH_WEBSOCKET "Allow connecting to MUME over WebSockets" ON)
 # The frontend protocol needs to *listen*, which a WASM build cannot do.
 if(EMSCRIPTEN)
     set(WITH_FRONTEND OFF CACHE BOOL "Expose the MMapper frontend protocol over a local WebSocket" FORCE)
@@ -29,9 +28,6 @@ else()
     option(WITH_FRONTEND "Expose the MMapper frontend protocol over a local WebSocket" ON)
 endif()
 option(WITH_QTKEYCHAIN "Use QtKeychain to securely store your account credentials" OFF)
-option(WITH_MAP "Download the default map or use the provided map path" ON)
-option(WITH_IMAGES "Download the default images or use the provided images path" ON)
-option(WITH_AUDIO "Enable audio support with default media or use the provided path" ON)
 option(WITH_TESTS "Compile unit tests" ON)
 option(USE_TIDY "Run clang-tidy with the compiler" OFF)
 option(USE_IWYU "Run include-what-you-use with the compiler" OFF)
@@ -61,12 +57,9 @@ else()
     add_compile_definitions(MMAPPER_PACKAGE_TYPE="${PACKAGE_TYPE_NORMALIZED}")
 endif()
 
-set(MMAPPER_QT_COMPONENTS Core Widgets Network OpenGL OpenGLWidgets Svg SvgWidgets Test)
+set(MMAPPER_QT_COMPONENTS Core Network Test)
 if(WITH_WEBSOCKET OR WITH_FRONTEND)
     list(APPEND MMAPPER_QT_COMPONENTS WebSockets)
-endif()
-if(WITH_AUDIO)
-    list(APPEND MMAPPER_QT_COMPONENTS Multimedia)
 endif()
 find_package(Qt6 COMPONENTS ${MMAPPER_QT_COMPONENTS} REQUIRED)
 
@@ -85,53 +78,6 @@ if(Qt6Core_FOUND)
     add_definitions(/DQT_DISABLE_DEPRECATED_UP_TO=0x060400)
 endif()
 
-if(Qt6OpenGL_FOUND)
-    if(EMSCRIPTEN)
-        set(QT_HAS_GLES TRUE)
-        set(QT_HAS_OPENGL FALSE)
-    else()
-        file(WRITE ${CMAKE_BINARY_DIR}${CMAKE_FILES_DIRECTORY}/CMakeTmp/CheckQtGLES30.cpp
-            "#include <QOpenGLExtraFunctions>
-            #ifndef GL_TRIANGLES
-            # error
-            #endif
-            #ifdef Q_OS_MAC
-            # error
-            #endif
-            int main(int argc, char** argv) { return 0; }")
-        try_compile(QT_HAS_GLES
-                        ${CMAKE_BINARY_DIR}
-                        ${CMAKE_BINARY_DIR}${CMAKE_FILES_DIRECTORY}/CMakeTmp/CheckQtGLES30.cpp
-                        LINK_LIBRARIES Qt6::OpenGL
-                        OUTPUT_VARIABLE OUTPUT)
-        file(WRITE ${CMAKE_BINARY_DIR}${CMAKE_FILES_DIRECTORY}/CMakeTmp/CheckQtOpenGL33.cpp
-            "#include <QOpenGLFunctions_3_3_Core>
-            #ifndef GL_TRIANGLES
-            # error
-            #endif
-            int main(int argc, char** argv) { return 0; }")
-        try_compile(QT_HAS_OPENGL
-                        ${CMAKE_BINARY_DIR}
-                        ${CMAKE_BINARY_DIR}${CMAKE_FILES_DIRECTORY}/CMakeTmp/CheckQtOpenGL33.cpp
-                        LINK_LIBRARIES Qt6::OpenGL
-                        OUTPUT_VARIABLE OUTPUT)
-    endif()
-    if (NOT QT_HAS_GLES)
-        add_definitions(/DMMAPPER_NO_GLES)
-    endif()
-    if (NOT QT_HAS_OPENGL)
-        add_definitions(/DMMAPPER_NO_OPENGL)
-    endif()
-    if(QT_HAS_GLES AND QT_HAS_OPENGL)
-        message(STATUS "QOpenGLExtraFunctions supports both GLES 3.0 and OpenGL 3.3")
-    elseif(QT_HAS_GLES)
-        message(STATUS "QOpenGLExtraFunctions supports GLES 3.0")
-    elseif(QT_HAS_OPENGL)
-        message(STATUS "QOpenGLExtraFunctions supports OpenGL 3.3")
-    else()
-        message(FATAL_ERROR "QOpenGLExtraFunctions does not support GLES 3.0 or OpenGL 3.3")
-    endif()
-endif()
 
 if(WITH_WEBSOCKET)
     if(NOT Qt6WebSockets_FOUND)
@@ -151,15 +97,6 @@ else()
     add_definitions(/DMMAPPER_NO_FRONTEND)
 endif()
 
-if(WITH_AUDIO)
-    if(NOT Qt6Multimedia_FOUND)
-        message(FATAL_ERROR "Qt6 Multimedia module not found: use `-DWITH_AUDIO=OFF` to build without music and sound")
-    endif()
-    add_subdirectory(external/audio)
-else()
-    message(STATUS "Building without Audio support")
-    add_definitions(/DMMAPPER_NO_AUDIO)
-endif()
 
 if(APPLE)
     set(CMAKE_MACOSX_RPATH TRUE)
@@ -520,27 +457,7 @@ if(MSVC)
     endif()
 endif()
 
-# Download arda.mm2
-if(WITH_MAP)
-    add_subdirectory(external/map)
-else()
-    message(STATUS "Building without default map as a resource")
-    add_definitions(/DMMAPPER_NO_MAP)
-endif()
-
-if(WITH_IMAGES)
-    add_subdirectory(external/images)
-else()
-    message(STATUS "Building without default images as a resource")
-    add_definitions(/DMMAPPER_NO_IMAGES)
-endif()
-
-if(NOT WITH_UPDATER)
-    add_definitions(/DMMAPPER_NO_UPDATER)
-endif()
-
 add_subdirectory(src)
-add_subdirectory(appdata)
 if(WITH_TESTS)
     enable_testing()
     add_subdirectory(tests)
@@ -548,17 +465,13 @@ endif()
 
 message("") # blank line
 include(FeatureSummary)
-add_feature_info("WITH_ZLIB" WITH_ZLIB "backwards compatability with old .mm2 saves")
-add_feature_info("WITH_UPDATER" WITH_UPDATER "check GitHub for new releases")
+add_feature_info("WITH_ZLIB" WITH_ZLIB "MCCP compression of the MUME connection")
 if(NOT APPLE)
     add_feature_info("WITH_OPENSSL" WITH_OPENSSL "encrypt connections with TLS")
 endif()
 add_feature_info("WITH_WEBSOCKET" WITH_WEBSOCKET "bypass firewalls and connect over Secure WebSockets")
 add_feature_info("WITH_FRONTEND" WITH_FRONTEND "publish the session to external frontends over a local WebSocket")
 add_feature_info("WITH_QTKEYCHAIN" WITH_QTKEYCHAIN "account credentials encryption and auto-login")
-add_feature_info("WITH_MAP" WITH_MAP "include default map as a resource")
-add_feature_info("WITH_IMAGES" WITH_IMAGES "include images as a resource")
-add_feature_info("WITH_AUDIO" WITH_AUDIO "audio support for music and sounds")
 add_feature_info("WITH_TESTS" WITH_TESTS "compile unit tests")
 add_feature_info("USE_TIDY" USE_TIDY "")
 add_feature_info("USE_IWYU" USE_IWYU "")

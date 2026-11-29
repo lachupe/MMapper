@@ -102,7 +102,8 @@ const RefusedRow g_rows[] = {
     // A numbered keyword with fewer of them here: "You don't see a second rack." (mume3d's live test of
     // 2026-10-03, all-2026-10-03-134913.log:1329, after `examine 2.rack`); any command that took the number.
     row(R"(^You don't see an? (?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|\d+(?:st|nd|rd|th)) (?<t>.+?)\.$)",
-        "", "no-target"),
+        "",
+        "no-target"),
     // 192; log-2005.09.05-19.23.16.txt:58262 (after `ride my` 15 times).
     row(R"(^No one here by that name\.$)", "", "no-target"),
     // 14; log-2005.09.21-01.39.48.txt:19820.
@@ -112,7 +113,8 @@ const RefusedRow g_rows[] = {
     // 23; log-2005.09.15-21.01.17.txt:54684.
     row(R"(^Alas! You have no fighting space left!$)", "rescue", "no-space"),
     // 36; "... to target her safely!" log-2005.10.06-18.57.04.txt:123771.
-    row(R"(^Alas! The melee is too dense to target (?:him|her|it|them) safely!$)", "kill",
+    row(R"(^Alas! The melee is too dense to target (?:him|her|it|them) safely!$)",
+        "kill",
         "no-space"),
 
     // -- the character -----------------------------------------------------------------------
@@ -143,7 +145,8 @@ const RefusedRow g_rows[] = {
     // You cannot go there while riding!") are also MMapper.Combat.Event refused cannot-ride:
     // the one line that is two events, so that this package has the ride refused with its side.
     row(R"(^It's too difficult to ride here\.$)", "move", "noride"),
-    row(R"(^(?:Oops! You cannot go there riding|OOPS! You cannot go there while riding)!$)", "move",
+    row(R"(^(?:Oops! You cannot go there riding|OOPS! You cannot go there while riding)!$)",
+        "move",
         "noride"),
     row(R"(^You cannot ride there\.$)", "move", "noride"),
     // 14; log-2005.12.19-20.51.29.txt:75928.
@@ -157,13 +160,13 @@ const RefusedRow g_rows[] = {
     // 29; "... past a huge stone giant." log-2005.08.31-14.00.43.txt:13462.
     row(R"(^You are unable to manoeuvre past (?<t>.+)\.$)", "move", "guarded"),
     // 174; "... while the crack is in motion." log-2005.09.05-19.23.16.txt:30353. M row 162.
-    row(R"(^You can't proceed while the (?<t>[a-z' -]+?) (?:is|are) in motion\.$)", "move",
+    row(R"(^You can't proceed while the (?<t>[a-z' -]+?) (?:is|are) in motion\.$)",
+        "move",
         "door-moving"),
     // 8; log-2005.09.05-19.23.16.txt:66914 (after `open exit w` at the Unqalome door).
     row(R"(^The ice layer is too thick and prevents you from reaching it\.$)", "open", "door-iced"),
     // 9; "... the trapdoor ..." log-2005.10.27-01.19.35.txt:7114 (a break door cast).
-    row(R"(^The will blocking the (?<t>[a-z' -]+?) resisted your spell\.$)", "cast",
-        "door-blocked"),
+    row(R"(^The will blocking the (?<t>[a-z' -]+?) resisted your spell\.$)", "cast", "door-blocked"),
     // 122; log-2005.08.31-14.00.43.txt:8573: what a look, and a room entered, shows in the dark.
     row(R"(^It is pitch black\.\.\.$)", "look", "dark"),
     // 3; log-2005.11.07-15.57.10.txt:79367 (after cast 2, say 1).

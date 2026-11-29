@@ -54,22 +54,13 @@ void MumeXmlParserBase::initActionMap()
         // REVISIT: send an event that the player died,
         // instead of trying to dig into details that are likely to get out of date?
         m_commonData.queue.clear();
-        pathChanged();
-        onReleaseAllPaths();
-
-        // Highlight the current room
-        const auto tmpSel = RoomSelection::createSelection(RoomIdSet{getTailPosition()});
-        onNewRoomSelection(SigRoomSelection{tmpSel});
     };
     addStartsWith("You are dead!", dead);
 
-    /// Path Machine: Prespam
+    /// The movement commands MUME has not answered yet
     // CombatLines (parseCombatLine) reads each of these as well and publishes it as an
     // MMapper.Combat.Event "refused" with the reason; a line added here belongs there too.
-    auto failedMovement = [this](StringView /*view*/) {
-        maybePop(getQueue());
-        pathChanged();
-    };
+    auto failedMovement = [this](StringView /*view*/) { maybePop(getQueue()); };
     addStartsWith("You failed to climb", failedMovement);
     addStartsWith("You need to swim to go there.", failedMovement);
     addStartsWith("You cannot ride there.", failedMovement);
@@ -101,20 +92,6 @@ void MumeXmlParserBase::initActionMap()
                   [this](StringView view) { m_mumeClock.parseClockTime(view.toQString()); });
     addEndsWith("of the Third Age.",
                 [this](StringView view) { m_mumeClock.parseMumeTime(view.toQString()); });
-
-    /// Stat
-    addRegex(R"(^)"
-             R"((?:Needed:(?: [\d,]+ xp)?(?:,? [\d,]+ tp)\. )?)" // Needed
-             R"((Gold|Lauren): [\d,]+\.)"                        // Gold
-             R"((?: Iv: [^.]+\.)?)"                              // God Invis Level
-             R"( Alert: \w+\.)"                                  // Alertness
-             R"((?: Condition: [^.]+\.)?)",                      // Hunger or Thirst
-             [this](StringView /*view*/) {
-                 const auto list = getTimers().getStatCommandEntry();
-                 if (!list.empty()) {
-                     sendToUser(SendToUserSourceEnum::FromMMapper, list);
-                 }
-             });
 }
 
 // FIXME: always returns false, so just remove the return value,

@@ -5,7 +5,6 @@
 
 #include "../global/Charset.h"
 #include "../global/LineUtils.h"
-#include "ParseTree.h"
 #include "sanitizer.h"
 
 #include <optional>

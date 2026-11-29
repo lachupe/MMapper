@@ -194,8 +194,8 @@ LogContext ImportantLog::context() const
     for (const auto &[id, member] : m_group) {
         context.grouped = context.grouped || !member.self;
     }
-    // Outdoors unless the map says the room is no-sundeath: a troll is warned when in doubt.
-    context.outdoors = m_outdoors ? m_outdoors() : true;
+    // Without a map nothing says whether the room is outdoors (its sundeath flag): never.
+    context.outdoors = false;
     context.race = m_race;
     if (m_hp.has_value() && m_maxhp.has_value() && *m_maxhp > 0) {
         context.hpFraction = *m_hp / *m_maxhp;

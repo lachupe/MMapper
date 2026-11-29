@@ -13,8 +13,6 @@
 #include <ostream>
 #include <sstream>
 
-#include <QColor>
-
 static constexpr const int SHIFT_r = 0;
 static constexpr const int SHIFT_g = 8;
 static constexpr const int SHIFT_b = 16;
@@ -59,16 +57,6 @@ Color::Color(const float r, const float g, const float b, const float a)
     assert(isClamped(a, 0.f, 1.f));
 }
 
-Color::Color(const QColor &qcolor)
-    : Color{qcolor.isValid() ? Color{qcolor.red(), qcolor.green(), qcolor.blue(), qcolor.alpha()}
-                             : Color{}}
-{}
-
-Color::Color(const QColor &rgb, const float alpha)
-    : Color{Color{rgb}.withAlpha(alpha)}
-
-{}
-
 uint32_t Color::getRed() const
 {
     return (m_color >> SHIFT_r) & 0xFFu;
@@ -82,19 +70,6 @@ uint32_t Color::getGreen() const
 uint32_t Color::getBlue() const
 {
     return (m_color >> SHIFT_b) & 0xFFu;
-}
-
-QColor Color::getQColor() const
-{
-    return QColor(static_cast<int>(getRed()),    //
-                  static_cast<int>(getGreen()),  //
-                  static_cast<int>(getBlue()),   //
-                  static_cast<int>(getAlpha())); //
-}
-
-Color::operator QColor() const
-{
-    return getQColor();
 }
 
 Color Color::withAlpha(const float alpha) const
@@ -132,16 +107,6 @@ Color Color::fromHex(const std::string_view sv)
     const int g = decode(sv.substr(2, 2));
     const int b = decode(sv.substr(4, 2));
     return Color(r, g, b);
-}
-
-Color mmqt::toColor(const QString &s)
-{
-    // consider enabling this to reduce dependence on Qt
-    if ((false)) {
-        return Color::fromHex(mmqt::toStdStringUtf8(s)); // expects 6 ASCII hex digits
-    } else {
-        return Color(QColor(s));
-    }
 }
 
 std::string Color::toHex() const
@@ -227,11 +192,6 @@ Color textColor(const Color color)
     return percentage < 50 ? Colors::white : Colors::black;
 }
 
-QColor mmqt::textColor(const QColor color)
-{
-    return static_cast<QColor>(::textColor(Color(color)));
-}
-
 namespace test {
 void testColor()
 {
@@ -243,10 +203,10 @@ void testColor()
     const Color greeni{0, 255, 0};
     const Color bluei{0, 0, 255};
 
-    const Color white(Qt::white);
-    const Color red(Qt::red);
-    const Color green(Qt::green);
-    const Color blue(Qt::blue);
+    const Color white(255, 255, 255);
+    const Color red(255, 0, 0);
+    const Color green(0, 255, 0);
+    const Color blue(0, 0, 255);
 
     TEST_ASSERT(white == Colors::white);
     TEST_ASSERT(red == Colors::red);

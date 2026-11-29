@@ -397,8 +397,8 @@ const SpellLine g_spellLines[] = {
     // Call lightning: the caster's line and its killing form, the one struck ("A loud crack of
     // thunder can be heard as *an Elf* calls down lightning on you.") and killed, and the room's;
     // the last two only the 2003-2006 logs show.
-    {QRegularExpression{QStringLiteral(
-         R"(^With a crack of thunder, you call down lightning on (?<t>.+?)\.$)")},
+    {QRegularExpression{
+         QStringLiteral(R"(^With a crack of thunder, you call down lightning on (?<t>.+?)\.$)")},
      "call lightning",
      "",
      true,
@@ -415,8 +415,8 @@ const SpellLine g_spellLines[] = {
      "",
      false,
      true},
-    {QRegularExpression{QStringLiteral(
-         R"(^(?<a>.+?) calls down lightning from the sky, killing you\.$)")},
+    {QRegularExpression{
+         QStringLiteral(R"(^(?<a>.+?) calls down lightning from the sky, killing you\.$)")},
      "call lightning",
      "",
      false,
@@ -529,8 +529,8 @@ const Refusal g_refusals[] = {
     // having gone by the time the attack or a spell was to land.
     {QRegularExpression{QStringLiteral(R"(^Nobody here by that name\.$)")}, "no-target"},
     {QRegularExpression{QStringLiteral(R"(^You don't see any (?<t>.+?) here\.$)")}, "no-target"},
-    {QRegularExpression{QStringLiteral(
-         R"(^Alas! There was no clear line of sight to (?:him|her|it|them)!$)")},
+    {QRegularExpression{
+         QStringLiteral(R"(^Alas! There was no clear line of sight to (?:him|her|it|them)!$)")},
      "no-line-of-sight"},
     {QRegularExpression{QStringLiteral(
          R"(^Alas! There is no fighting space left to reach (?:him|her|it|them)!$)")},
@@ -598,8 +598,8 @@ const QRegularExpression g_backstabKill{QStringLiteral(
 // Orc*...").
 const QRegularExpression g_backstabStart{
     QStringLiteral(R"(^You begin to move silently to the back of your victim\.\.\.$)")};
-const QRegularExpression g_sneakBehind{QStringLiteral(
-    R"(^(?<a>.+?) tries to sneak behind (?:(?<you>you)!|(?<t>.+?)\.\.\.)$)")};
+const QRegularExpression g_sneakBehind{
+    QStringLiteral(R"(^(?<a>.+?) tries to sneak behind (?:(?<you>you)!|(?<t>.+?)\.\.\.)$)")};
 // The victim noticed: detail "sensed" or "caught" (turned on the player).
 const QRegularExpression g_backstabFailed{QStringLiteral(
     R"(^Oops, your victim (?:(?<sensed>seems to have sensed a danger)|caught you by surprise)!$)")};
@@ -651,8 +651,7 @@ const QRegularExpression g_deathCryAway{QStringLiteral(
     R"(^You hear a death cry from (?:the )?(?<d>north|south|east|west|above|below)\.$)")};
 // The player's blow stunned the one fought: "Your victim is shocked by your hit!" (mume3d's live
 // test of 2026-10-03, all-2026-10-03-110500.log:973; some 14,000 lines in the powwow logs).
-const QRegularExpression g_victimShocked{
-    QStringLiteral(R"(^Your victim is shocked by your hit!$)")};
+const QRegularExpression g_victimShocked{QStringLiteral(R"(^Your victim is shocked by your hit!$)")};
 // The tail is MUME's prognosis, "and will slowly die, if not aided", and nothing else, so that
 // "You are stunned by the shine that glimmers in his eyes." is not taken for a condition.
 const QRegularExpression g_condition{QStringLiteral(
@@ -865,16 +864,17 @@ const AffectLine g_affectLines[] = {
     AFFECT_LINE(R"(^The draught burns down your throat, and a fiery feeling fills your limbs\.$)",
                 UP,
                 "orkish draught"),
-    AFFECT_LINE(
-        R"(^As the warmth of the draught recedes from your limbs, you feel less energetic\.$)",
-        DOWN,
-        "orkish draught"),
+    AFFECT_LINE(R"(^As the warmth of the draught recedes from your limbs, you feel less energetic\.$)",
+                DOWN,
+                "orkish draught"),
     // What a spell leaves behind when it wears off or backfires, and a flight's panic ending.
     AFFECT_LINE(
         R"(^You feel your muscles relax and your pulse slow as the strength that welled within you subsides\.$)",
         UP,
         "tiredness"),
-    AFFECT_LINE(R"(^You feel your muscles regain some of their former energy\.$)", DOWN, "tiredness"),
+    AFFECT_LINE(R"(^You feel your muscles regain some of their former energy\.$)",
+                DOWN,
+                "tiredness"),
     AFFECT_LINE(
         R"(^You feel a sudden flash of dizziness causing you to pause before getting your directional bearings back\.$)",
         UP,
@@ -1196,9 +1196,8 @@ std::optional<CombatEvent> parseCombatLine(const QString &raw)
     // A missile weapon made ready: an opening whose shot, if it comes, is a line of its own; the
     // weapon in effect, as the tunic is.
     {
-        const auto readied = [&line, &m](const QString &actor,
-                                         const QString &target,
-                                         const QString &how) {
+        const auto readied = [&line,
+                              &m](const QString &actor, const QString &target, const QString &how) {
             CombatEvent event = blow(BlowOutcomeEnum::HIT, line, actor, target);
             event.phase = CombatPhaseEnum::ATTEMPT;
             event.verb = QStringLiteral("shoot");
@@ -1511,9 +1510,9 @@ std::optional<CombatEvent> parseCombatLine(const QString &raw)
     if ((m = g_deathCryAway.match(line)).hasMatch()) {
         CombatEvent event = make(CombatKindEnum::DEATH, line);
         const QString way = m.captured(u"d");
-        event.detail = way == QStringLiteral("above") ? QStringLiteral("up")
+        event.detail = way == QStringLiteral("above")   ? QStringLiteral("up")
                        : way == QStringLiteral("below") ? QStringLiteral("down")
-                                                       : way;
+                                                        : way;
         return event;
     }
     if (g_victimShocked.match(line).hasMatch()) {

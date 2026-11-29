@@ -194,8 +194,7 @@ std::optional<AccountReply> parseAccountReplyLine(const QString &line)
         reply.text = text;
         return reply;
     }
-    static const QRegularExpression unknownRe{
-        QStringLiteral(R"(^Unknown account command '(.*)'$)")};
+    static const QRegularExpression unknownRe{QStringLiteral(R"(^Unknown account command '(.*)'$)")};
     if (const QRegularExpressionMatch m = unknownRe.match(text); m.hasMatch()) {
         AccountReply reply;
         reply.kind = AccountReplyKindEnum::UNKNOWN_COMMAND;

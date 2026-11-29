@@ -4,8 +4,6 @@
 #include "../global/TextUtils.h"
 #include "../global/parserutils.h"
 #include "../map/ExitDirection.h"
-#include "../map/RoomFingerprint.h"
-#include "../map/coordinate.h"
 #include "../map/mmapper2room.h"
 #include "../map/roomid.h"
 #include "FrontendJson.h"
@@ -168,7 +166,6 @@ GmcpMessage makeTerminalOutput(const SendToUserSourceEnum source,
 }
 
 GmcpMessage makeSessionState(const bool upstreamConnected,
-                             const MapIdentity &map,
                              const bool echo,
                              const bool driving,
                              const GameStateEnum game,
@@ -191,10 +188,6 @@ GmcpMessage makeSessionState(const bool upstreamConnected,
     obj["viewer"] = viewer;
     obj["upstream"] = upstreamConnected ? QStringLiteral("connected")
                                         : QStringLiteral("disconnected");
-    obj["mapLoaded"] = map.rooms != 0;
-    obj["mapName"] = map.name;
-    obj["mapRooms"] = map.rooms;
-    obj["mapGeneration"] = map.generation;
     obj["echo"] = echo;
     obj["role"] = driving ? QStringLiteral("driving") : QStringLiteral("observing");
     // Only in the game while MUME is there at all.

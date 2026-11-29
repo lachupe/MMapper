@@ -2,7 +2,6 @@
     "package": "MMapper.Room.Contents",
     "payload": {
         "entered": true,
-        "externalId": 1,
         "objects": [
             {
                 "container": true,

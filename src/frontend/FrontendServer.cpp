@@ -9,15 +9,12 @@
 #include "../global/ConfigConsts.h"
 #include "../global/TextUtils.h"
 #include "../global/utils.h"
-#include "../map/RoomHandle.h"
-#include "../mapdata/mapdata.h"
 #include "../observer/gameobserver.h"
 #include "../proxy/connectionlistener.h"
 #include "FrontendMessages.h"
 #include "TradeMessages.h"
 
 #include <algorithm>
-#include <chrono>
 #include <cstdlib>
 #include <optional>
 #include <tuple>
@@ -39,22 +36,13 @@ namespace {
 /// anything larger is either a bug or an attempt to exhaust memory.
 constexpr const qint64 MAX_FRAME_BYTES = 64 * 1024;
 
-/// Milliseconds on a clock that only moves forward, for spacing out announcements.
-NODISCARD int64_t steadyNowMs()
-{
-    using namespace std::chrono;
-    return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
-}
-
 } // namespace
 
 FrontendServer::FrontendServer(GameObserver &observer,
-                               MapData &mapData,
                                ConnectionListener &listener,
                                QObject *const parent)
     : QObject{parent}
     , m_observer{observer}
-    , m_mapData{mapData}
     , m_listener{listener}
     , m_runner{observer,
                [this](const QString &line) { m_session.sendLine(line); },
@@ -90,15 +78,6 @@ FrontendServer::FrontendServer(GameObserver &observer,
     });
 
     // The prioritised Log: the shipped rules and the user's file beside MMapper's settings.
-    m_importantLog.setOutdoors([this]() {
-        // The game's own flag, as mapped: outdoors unless the room is no-sundeath.
-        if (const auto optId = m_mapData.getCurrentRoomId()) {
-            if (const auto room = m_mapData.findRoomHandle(*optId)) {
-                return room.getSundeathType() != RoomSundeathEnum::NO_SUNDEATH;
-            }
-        }
-        return true;
-    });
     m_importantLog.loadDefaults();
     m_importantLog.loadUserFile(QFileInfo{getSettingsFileName()}.absoluteDir().filePath(
         QStringLiteral("MMapper-log-rules.json")));
@@ -122,10 +101,6 @@ FrontendServer::FrontendServer(GameObserver &observer,
         }
     });
 
-    // Whatever map MainWindow has by now counts as loaded; a map loaded later calls onMapLoaded().
-    m_mapIdentity.loaded(m_mapData.getCurrentMap(), m_mapData.getFileName());
-    m_sessionStateTimer.setSingleShot(true);
-    connect(&m_sessionStateTimer, &QTimer::timeout, this, &FrontendServer::publishSessionState);
     // The bleeding ends when MUME has been quiet about it for a while: checked when that time
     // comes (publishCharAffects() sets the timer), as well as at the player's next event.
     m_bleedTimer.setSingleShot(true);
@@ -134,7 +109,6 @@ FrontendServer::FrontendServer(GameObserver &observer,
             publishCharAffects();
         }
     });
-    connect(&m_mapData, &MapData::sig_onDataChanged, this, &FrontendServer::onMapChanged);
 
     registerSessionHandlers();
     registerPublishers();
@@ -372,7 +346,6 @@ GmcpMessage FrontendServer::sessionStateFor(const Client &client) const
 {
     return frontend_messages::makeSessionState(
         m_upstreamConnected,
-        m_mapIdentity.get(),
         m_echo,
         m_driver != nullptr && m_driver == client.socket,
         m_observer.getGameState(),
@@ -656,14 +629,8 @@ void FrontendServer::replayTo(Client &client)
     // The Log's rules are state too.
     sendTo(client, m_importantLog.rulesMessage());
 
-    std::optional<GmcpMessage> position;
-    if (const auto optId = m_mapData.getCurrentRoomId()) {
-        if (const auto room = m_mapData.findRoomHandle(*optId)) {
-            position.emplace(frontend_messages::makeMapPosition(room));
-        }
-    }
     m_replay.replay([&client](const GmcpMessage &msg) { sendTo(client, msg); },
-                    position,
+                    m_position,
                     m_upstreamConnected);
 }
 
@@ -681,67 +648,26 @@ void FrontendServer::publishCharAffects()
 void FrontendServer::publishSessionState()
 {
     // Whatever was waiting to be announced goes out now, in this state.
-    m_sessionStateTimer.stop();
-    m_mapIdentity.announced(steadyNowMs());
-
     // Sent per connection rather than broadcast: `role` differs between clients.
     for (Client &client : m_clients) {
         sendTo(client, sessionStateFor(client));
     }
 }
 
-void FrontendServer::scheduleSessionState()
+void FrontendServer::onRoomPosition(const RoomPosition &position)
 {
-    if (m_sessionStateTimer.isActive()) {
-        return; // Already due, and it will say this too.
-    }
-    // Even with no wait it goes out on the next turn of the event loop, not now, so that what
-    // happens in one go -- a new map clearing the old one, a batch of changes -- is one message.
-    const int64_t delay = m_mapIdentity.announceDelayMs(steadyNowMs());
-    m_sessionStateTimer.start(
-        static_cast<int>(std::min<int64_t>(delay, FrontendMapIdentity::ANNOUNCE_INTERVAL_MS)));
-}
-
-void FrontendServer::onMapLoaded()
-{
-    m_mapIdentity.loaded(m_mapData.getCurrentMap(), m_mapData.getFileName());
-    scheduleSessionState();
-}
-
-void FrontendServer::onMapSaved()
-{
-    if (m_mapIdentity.renamed(m_mapData.getFileName())) {
-        scheduleSessionState();
-    }
-}
-
-void FrontendServer::onMapChanged()
-{
-    if (m_mapIdentity.changed(m_mapData.getCurrentMap())) {
-        scheduleSessionState();
-    }
-}
-
-void FrontendServer::onPlayerMoved(const RoomId id)
-{
-    if (const auto room = m_mapData.findRoomHandle(id)) {
-        publish(frontend_messages::makeMapPosition(room));
-    }
+    m_serverRoomId = position.serverId;
+    const GmcpMessage msg = frontend_messages::makeMapPosition(position);
+    m_position.reset();
+    m_position.emplace(msg);
+    publish(msg);
 }
 
 void FrontendServer::onGroundChanged(const GroundState &ground)
 {
-    // GroundTracker reports at the prompt that ends a room display, and the path machine has
-    // moved the player by then (MumeXmlParser moves at the prompt before emitting its
-    // elements), so the current room is the one this ground was seen in.
-    std::optional<RoomHandle> room;
-    if (const auto optId = m_mapData.getCurrentRoomId()) {
-        if (RoomHandle handle = m_mapData.findRoomHandle(*optId)) {
-            room.emplace(std::move(handle));
-        }
-    }
-    const GmcpMessage msg = frontend_messages::makeGroundState(ground,
-                                                               room.has_value() ? &*room : nullptr);
+    // GroundTracker reports at the prompt that ends a room display, after MumeXmlParser has
+    // reported the position at that prompt, so the room is the one this ground was seen in.
+    const GmcpMessage msg = frontend_messages::makeGroundState(ground, m_serverRoomId);
     m_replay.hold(msg);
     broadcast(msg);
 }
@@ -753,16 +679,9 @@ void FrontendServer::onRoomContents(const RoomContentsSnapshot &observed)
     if (contents.entered) {
         m_replay.forgetContainers();
     }
-    // Reported at the prompt that ends a room display, after the path machine has moved the
-    // player (see onGroundChanged), so the current room is the one these objects lie in.
-    std::optional<RoomHandle> room;
-    if (const auto optId = m_mapData.getCurrentRoomId()) {
-        if (RoomHandle handle = m_mapData.findRoomHandle(*optId)) {
-            room.emplace(std::move(handle));
-        }
-    }
-    const GmcpMessage msg = frontend_messages::makeRoomContents(contents,
-                                                                room.has_value() ? &*room : nullptr);
+    // Reported at the prompt that ends a room display, after the position (see
+    // onGroundChanged), so the room is the one these objects lie in.
+    const GmcpMessage msg = frontend_messages::makeRoomContents(contents, m_serverRoomId);
     m_replay.hold(msg);
     broadcast(msg);
 }

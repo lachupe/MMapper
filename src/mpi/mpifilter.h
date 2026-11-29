@@ -5,7 +5,7 @@
 
 #include "../global/Consts.h"
 #include "../global/Signal2.h"
-#include "../mpi/remoteeditsession.h"
+#include "../mpi/RemoteSessionId.h"
 #include "../proxy/GmcpMessage.h"
 #include "../proxy/telnetfilter.h"
 

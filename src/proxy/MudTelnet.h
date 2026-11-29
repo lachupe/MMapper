@@ -4,7 +4,7 @@
 // Author: Nils Schimmelmann <nschimme@gmail.com> (Jahara)
 
 #include "../global/Signal2.h"
-#include "../mpi/remoteeditsession.h"
+#include "../mpi/RemoteSessionId.h"
 #include "AbstractTelnet.h"
 
 #include <QByteArray>

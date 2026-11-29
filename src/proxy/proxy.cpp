@@ -6,27 +6,18 @@
 
 #include "proxy.h"
 
-#include "../client/HotkeyManager.h"
 #include "../clock/mumeclock.h"
 #include "../configuration/PasswordConfig.h"
 #include "../configuration/configuration.h"
-#include "../display/mapcanvas.h"
-#include "../display/prespammedpath.h"
 #include "../global/LineUtils.h"
 #include "../global/MakeQPointer.h"
 #include "../global/SendToUser.h"
 #include "../global/Version.h"
 #include "../global/io.h"
-#include "../group/mmapper2group.h"
-#include "../map/parseevent.h"
 #include "../mpi/mpifilter.h"
-#include "../mpi/remoteedit.h"
-#include "../mpi/remoteeditwidget.h"
 #include "../observer/gameobserver.h"
 #include "../parser/abstractparser.h"
 #include "../parser/mumexmlparser.h"
-#include "../pathmachine/mmapper2pathmachine.h"
-#include "../roompanel/RoomManager.h"
 #include "AbstractSocket.h"
 #include "MudTelnet.h"
 #include "PromptNewlines.h"
@@ -57,16 +48,6 @@ const volatile bool g_prefixMessagesToUser = true;
 const volatile bool g_showVersionInWelcomeMessage = IS_DEBUG_BUILD;
 //
 constexpr const auto whiteOnCyan = getRawAnsi(AnsiColor16Enum::white, AnsiColor16Enum::cyan);
-
-NODISCARD ProxyHost &getProxyHost(ConnectionListener &listener)
-{
-    // dynamic cast can fail
-    auto *const host = dynamic_cast<ProxyHost *>(listener.parent());
-    if (host == nullptr) {
-        throw std::runtime_error("ConnectionListener's parent must implement ProxyHost");
-    }
-    return *host;
-}
 
 } // namespace
 
@@ -147,44 +128,25 @@ Proxy::UserSocket::~UserSocket()
     disconnectFromHost();
 }
 
-QPointer<Proxy> Proxy::allocInit(MapData &md,
-                                 Mmapper2PathMachine &pm,
-                                 PrespammedPath &pp,
-                                 Mmapper2Group &gm,
-                                 MumeClock &mc,
-                                 CTimers &ct,
-                                 MapCanvas &mca,
+QPointer<Proxy> Proxy::allocInit(MumeClock &mc,
                                  GameObserver &go,
                                  std::unique_ptr<AbstractSocket> userSocket,
                                  ConnectionListener &listener)
 {
-    auto proxy = makeQPointer<Proxy>(
-        Badge<Proxy>{}, md, pm, pp, gm, mc, ct, mca, go, std::move(userSocket), listener);
+    auto proxy = makeQPointer<Proxy>(Badge<Proxy>{}, mc, go, std::move(userSocket), listener);
     deref(proxy).init();
     return proxy;
 }
 
 Proxy::Proxy(Badge<Proxy>,
-             MapData &md,
-             Mmapper2PathMachine &pm,
-             PrespammedPath &pp,
-             Mmapper2Group &gm,
              MumeClock &mc,
-             CTimers &ct,
-             MapCanvas &mca,
              GameObserver &go,
              std::unique_ptr<AbstractSocket> userSocket,
              ConnectionListener &listener)
     : QObject(&listener)
-    , m_mapData(md)
-    , m_pathMachine(pm)
-    , m_prespammedPath(pp)
-    , m_groupManager(gm)
     , m_mumeClock(mc)
-    , m_timers(ct)
-    , m_mapCanvas(mca)
     , m_gameObserver(go)
-    , m_host{::getProxyHost(listener)}
+    , m_listener{listener}
     , m_userSocket{std::move(userSocket)}
 {
     //
@@ -204,13 +166,6 @@ Proxy::~Proxy()
     {
         qDebug() << "disconnecting user socket...";
         getUserSocket().disconnectFromHost();
-    }
-
-    {
-        auto &remoteEdit = deref(m_remoteEdit);
-        remoteEdit.onDisconnected();
-        remoteEdit.disconnect(); // disconnect all signals
-        remoteEdit.deleteLater();
     }
 
     destroyPipelineObjects();
@@ -235,7 +190,7 @@ void Proxy::allocPipelineObjects()
 
     // Two main paths:
     // UserSocket -> UserTelnet -> UserTelnetFilter -> (User)Parser
-    // MudSocket -> MudTelnet -> MudTelnetFilter -> MpiFilter -> { RemoteEdit or (Mud)Parser }
+    // MudSocket -> MudTelnet -> MudTelnetFilter -> (Mud)Parser, and MUME.Client to the MpiFilter
     //
     // Technically MudTelnetFilter 100% required for MpiFilter, because its protocol
     // is based on newlines, and it's sensitive to the difference between "\n" and "\r\n",
@@ -252,7 +207,7 @@ void Proxy::allocPipelineObjects()
     allocMudTelnet();
 
     allocMpiFilter();
-    allocRemoteEdit();
+    allocMpiFilterToMud();
 
     allocParser();
 
@@ -315,10 +270,7 @@ void Proxy::allocMudSocket()
         NODISCARD Proxy &getProxy() { return m_proxy; }
         NODISCARD MudTelnet &getMudTelnet() { return getProxy().getMudTelnet(); }
         NODISCARD MumeXmlParser &getMudParser() { return getProxy().getMudParser(); }
-        NODISCARD RemoteEdit &getRemoteEdit() { return getProxy().getRemoteEdit(); }
         NODISCARD UserTelnet &getUserTelnet() { return getProxy().getUserTelnet(); }
-        NODISCARD Mmapper2Group &getGroupManager() { return getProxy().getGroupManager(); }
-        NODISCARD ProxyHost &getHost() { return getProxy().getHost(); }
         NODISCARD GameObserver &getGameObserver() { return getProxy().getGameObserver(); }
 
     private:
@@ -339,7 +291,6 @@ void Proxy::allocMudSocket()
         void virt_onSocketError(const QString &msg) final
         {
             getMudParser().onReset();
-            getGroupManager().onReset();
             getProxy().onMudError(msg);
         }
 
@@ -353,9 +304,7 @@ void Proxy::allocMudSocket()
             qDebug() << "mud socket disconnected";
             getMudTelnet().onDisconnected();
             getMudParser().onReset();
-            getGroupManager().onReset();
             getProxy().mudTerminatedConnection();
-            getRemoteEdit().onDisconnected();
         }
 
         void virt_onProcessMudStream(const TelnetIacBytes &bytes) final
@@ -365,13 +314,8 @@ void Proxy::allocMudSocket()
 
         void virt_onLog(const QString &msg) final
         {
-            // Historically this has said "Proxy", even though it's from the MudSocket;
-            // if we're going to do that, then we might as well just call getProxy().log().
-            if ((false)) {
-                getProxy().log(msg);
-            } else {
-                getHost().log("Proxy", msg);
-            }
+            // Historically this has said "Proxy", even though it's from the MudSocket.
+            getProxy().log(msg);
         }
     };
 
@@ -466,7 +410,6 @@ void Proxy::allocMudTelnet()
         NODISCARD TelnetLineFilter &getMudTelnetFilter() { return getProxy().getMudTelnetFilter(); }
         NODISCARD UserTelnet &getUserTelnet() { return getProxy().getUserTelnet(); }
         NODISCARD MumeXmlParser &getMudParser() { return getProxy().getMudParser(); }
-        NODISCARD Mmapper2Group &getGroupManager() { return getProxy().getGroupManager(); }
         NODISCARD MumeClock &getMumeClock() { return getProxy().getMumeClock(); }
         NODISCARD GameObserver &getGameObserver() { return getProxy().getGameObserver(); }
 
@@ -504,8 +447,6 @@ void Proxy::allocMudTelnet()
             // forwarded (to user)
             getUserTelnet().onGmcpToUser(msg);
 
-            // REVISIT: should parser be first?
-            getGroupManager().slot_parseGmcpInput(msg);
             getMudParser().slot_parseGmcpInput(msg);
             getGameObserver().observeSentToUserGmcp(msg);
         }
@@ -583,10 +524,6 @@ void Proxy::allocParser()
         NODISCARD MudTelnet &getMudTelnet() { return getProxy().getMudTelnet(); }
         NODISCARD UserTelnet &getUserTelnet() { return getProxy().getUserTelnet(); }
         NODISCARD GameObserver &getGameObserver() { return getProxy().getGameObserver(); }
-        NODISCARD ProxyHost &getHost() { return getProxy().getHost(); }
-        NODISCARD MapCanvas &getMapCanvas() { return getProxy().getMapCanvas(); }
-        NODISCARD Mmapper2PathMachine &getPathMachine() { return getProxy().getPathMachine(); }
-        NODISCARD PrespammedPath &getPrespam() { return getProxy().getPrespam(); }
 
     private:
         void virt_onSendToMud(const QString &s) final
@@ -680,55 +617,29 @@ void Proxy::allocParser()
             }
         }
 
-        void virt_onHandleParseEvent(const SigParseEvent &sigParseEvent) final
+        void virt_onLog(const QString &mod, const QString &msg) final
         {
-            getPathMachine().slot_handleParseEvent(sigParseEvent);
+            getProxy().m_listener.log(mod, msg);
         }
-
-        void virt_onReleaseAllPaths() final { getPathMachine().slot_releaseAllPaths(); }
-        void virt_onShowPath(const CommandQueue &path) final { getPrespam().slot_setPath(path); }
-        void virt_onMapChanged() final { getMapCanvas().slot_mapChanged(); }
-        void virt_onGraphicsSettingsChanged() final { getMapCanvas().graphicsSettingsChanged(); }
-        void virt_onLog(const QString &mod, const QString &msg) final { getHost().log(mod, msg); }
-        void virt_onNewRoomSelection(const SigRoomSelection &sel) final
-        {
-            getMapCanvas().slot_setRoomSelection(sel);
-        }
-
-        // (via user command)
-        void virt_onSetMode(const MapModeEnum mode) final { getHost().setMode(mode); }
     };
 
     auto &pipe = getPipeline();
     auto &conn = pipe.apis.proxyMudConnection = std::make_unique<ProxyMudConnectionApi>(*this);
-    auto &gmcp = pipe.apis.proxyGmcp = std::make_unique<ProxyUserGmcpApi>(*this);
     auto &out = pipe.outputs.parserXmlOutputs = std::make_unique<LocalParserOutputs>(*this);
 
     auto &parserCommon = pipe.common.parserCommonData;
-    parserCommon = std::make_unique<ParserCommonData>(m_timers);
+    parserCommon = std::make_unique<ParserCommonData>();
 
-    /* this duplication is ridiculous, but it's painful to tease these two apart
-     * because compiling takes so long. */
-    pipe.mud.mudParser = std::make_unique<MumeXmlParser>(m_mapData,
-                                                         m_mumeClock,
-                                                         deref(conn),
-                                                         deref(gmcp),
-                                                         m_groupManager.getGroupManagerApi(),
+    pipe.mud.mudParser = std::make_unique<MumeXmlParser>(m_mumeClock,
                                                          m_gameObserver,
-                                                         m_host.getHotkeyManager(),
                                                          this,
                                                          deref(out),
                                                          deref(parserCommon));
-    pipe.user.userParser = std::make_unique<AbstractParser>(m_mapData,
-                                                            m_mumeClock,
+    pipe.user.userParser = std::make_unique<AbstractParser>(m_mumeClock,
                                                             deref(conn),
-                                                            deref(gmcp),
-                                                            m_groupManager.getGroupManagerApi(),
-                                                            m_host.getHotkeyManager(),
                                                             this,
                                                             deref(out),
-                                                            deref(parserCommon),
-                                                            m_gameObserver);
+                                                            deref(parserCommon));
 
     /* The login credentials are fetched asynchronously because the OS will prompt the user for permission */
     pipe.mud.passwordConfig = std::make_unique<PasswordConfig>(this);
@@ -761,7 +672,6 @@ void Proxy::allocMpiFilter()
     private:
         NODISCARD Proxy &getProxy() { return m_proxy; }
         NODISCARD MumeXmlParser &getMudParser() { return getProxy().getMudParser(); }
-        NODISCARD RemoteEdit &getRemoteEdit() { return getProxy().getRemoteEdit(); }
 
     private:
         void notifyUser(const std::string_view article,
@@ -774,11 +684,11 @@ void Proxy::allocMpiFilter()
                 aos.writeWithColor(color.withBold(), "Info");
                 aos.writeWithColor(color, ": ");
             }
-            aos.writeWithColor(color, "MMapper is opening ");
+            aos.writeWithColor(color, "MMapper has no ");
             aos.writeWithColor(color, article);
             aos.writeWithColor(color, " ");
             aos.writeWithColor(color.withBold(), what);
-            aos.writeWithColor(color, " window with title \"");
+            aos.writeWithColor(color, " for the window with title \"");
             aos.writeWithColor(color.withBold(), mmqt::toStdStringUtf8(title));
             aos.writeWithColor(color, "\"");
             aos.write("\n");
@@ -789,8 +699,10 @@ void Proxy::allocMpiFilter()
                                 const QString &title,
                                 const QString &body) final
         {
+            // MMapper's core has no editor: the edit is cancelled, and MUME keeps the text.
+            std::ignore = body;
             notifyUser("an", "Editor", title);
-            getRemoteEdit().slot_remoteEdit(id, title, body);
+            getProxy().getMpiFilterToMud().cancelRemoteEdit(id);
         }
         void virt_onViewMessage(const QString &title, const QString &body) final
         {
@@ -802,8 +714,9 @@ void Proxy::allocMpiFilter()
                 observer.observeViewText(ViewText{title, body});
                 return;
             }
-            notifyUser("a", "Viewer", title);
-            getRemoteEdit().slot_remoteView(title, body);
+            // No window to open: the text goes to the terminal instead.
+            getProxy().sendToUser(SendToUserSourceEnum::FromMMapper,
+                                  QString("%1\n%2\n").arg(title, body));
         }
         void virt_onParseNewMudInput(const TelnetData &data) final
         {
@@ -816,11 +729,8 @@ void Proxy::allocMpiFilter()
     pipe.mud.mpiFilterFromMud = std::make_unique<MpiFilter>(deref(out));
 }
 
-void Proxy::allocRemoteEdit()
+void Proxy::allocMpiFilterToMud()
 {
-    // Caution: RemoteEdit outlives the proxy, since it manages windows.
-    m_remoteEdit = mmqt::makeQPointer<RemoteEdit>(&m_host.asQObject());
-
     struct NODISCARD LocalMpiFilterToMud final : public MpiFilterToMud
     {
     private:
@@ -840,48 +750,17 @@ void Proxy::allocRemoteEdit()
 
     auto &pipe = getPipeline();
     pipe.mud.mpiFilterToMud = std::make_unique<LocalMpiFilterToMud>(*this);
-
-    auto &remoteEdit = deref(m_remoteEdit);
-    QObject::connect(&remoteEdit,
-                     &RemoteEdit::sig_remoteEditCancel,
-                     this,
-                     [this](const RemoteSessionId id) { getMpiFilterToMud().cancelRemoteEdit(id); });
-
-    QObject::connect(&remoteEdit,
-                     &RemoteEdit::sig_remoteEditSave,
-                     this,
-                     [this](const RemoteSessionId id, const Latin1Bytes &content) {
-                         getMpiFilterToMud().saveRemoteEdit(id, content);
-                     });
 }
 
 void Proxy::init()
 {
-    auto initMisc = [this]() {
-        // TODO: convert these from Qt signals
-        QObject::connect(&m_mapData, &MapData::sig_onForcedPositionChange, this, [this]() {
-            getMudParser().onForcedPositionChange();
-        });
-    };
-
     allocPipelineObjects();
-
-    initMisc();
 
     log("Connection to client established ...");
     sendWelcomeToUser();
     sendSyntaxHintToUser("Type", "help", "for help.");
 
     connectToMud();
-}
-
-void Proxy::gmcpToMud(const GmcpMessage &msg)
-{
-    getMudTelnet().onGmcpToMud(msg);
-}
-void Proxy::gmcpToUser(const GmcpMessage &msg)
-{
-    getUserTelnet().onGmcpToUser(msg);
 }
 
 void Proxy::sendToMud(const QString &s)
@@ -922,11 +801,6 @@ void Proxy::onMudError(const QString &errorStr)
         sendSyntaxHintToUser("You can type", "connect", "to reconnect again.");
         sendPromptToUser();
         m_serverState = ServerStateEnum::Offline;
-    } else if (getConfig().general.mapMode == MapModeEnum::OFFLINE) {
-        sendNewlineToUser();
-        sendStatusToUser("You are now exploring the map offline.");
-        sendPromptToUser();
-        m_serverState = ServerStateEnum::Offline;
     } else {
         // Terminate connection
         deleteLater();
@@ -959,10 +833,6 @@ void Proxy::mudTerminatedConnection()
     if (!getConfig().connection.proxyConnectionStatus) {
         sendNewlineToUser();
         sendSyntaxHintToUser("You can type", "connect", "to reconnect again.");
-        sendPromptToUser();
-    } else if (getConfig().general.mapMode == MapModeEnum::OFFLINE) {
-        sendNewlineToUser();
-        sendStatusToUser("You are now exploring the map offline.");
         sendPromptToUser();
     } else {
         // Terminate connection
@@ -1018,19 +888,6 @@ void Proxy::connectToMud()
     case ServerStateEnum::Offline:
     case ServerStateEnum::Disconnected:
     case ServerStateEnum::Error: {
-        if (getConfig().general.mapMode == MapModeEnum::OFFLINE) {
-            sendNewlineToUser();
-            sendStatusToUser("MMapper is running in offline mode.");
-            sendSyntaxHintToUser("Switch modes and", "connect", "to play MUME.");
-            sendToUser(SendToUserSourceEnum::SimulatedOutput,
-                       "\n\n"
-                       "Welcome to the land of Middle-earth. May your visit here be... interesting.\n"
-                       "Never forget! Try to role-play...\n");
-            getUserParser().doMove(CommandEnum::LOOK);
-            m_serverState = ServerStateEnum::Offline;
-            break;
-        }
-
         sendStatusToUser("Connecting...");
         m_serverState = ServerStateEnum::Connecting;
         getMudSocket().connectToHost();
@@ -1074,16 +931,6 @@ void Proxy::disconnectFromMud()
         sendErrorToUser("You're not connected.");
         break;
     }
-}
-
-bool Proxy::isMudGmcpModuleEnabled(const GmcpModuleTypeEnum &mod) const
-{
-    return getMudTelnet().isGmcpModuleEnabled(mod);
-}
-
-bool Proxy::isUserGmcpModuleEnabled(const GmcpModuleTypeEnum &mod) const
-{
-    return getUserTelnet().isGmcpModuleEnabled(mod);
 }
 
 auto Proxy::getSendToUserAnsiOstream() -> AnsiHelper
@@ -1181,10 +1028,5 @@ void Proxy::sendPromptToUser()
 
 void Proxy::log(const QString &msg)
 {
-    getHost().log("Proxy", msg);
-}
-
-RemoteEdit &Proxy::getRemoteEdit()
-{
-    return deref(m_remoteEdit);
+    m_listener.log("Proxy", msg);
 }

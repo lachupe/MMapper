@@ -149,8 +149,8 @@ NODISCARD const char *accountReplyKindName(AccountReplyKindEnum kind);
 /// A row of `list`'s reply, whose "Rce" column starts at `raceColumn` (the header's), or
 /// nullopt when `line` is not one. `withSub`: the list has the "Sub" column after "Rce".
 NODISCARD std::optional<AccountChar> parseAccountCharRow(const QString &line,
-                                                          qsizetype raceColumn,
-                                                          bool withSub = false);
+                                                         qsizetype raceColumn,
+                                                         bool withSub = false);
 
 /// How far MUME's pager line says the listing has come, in percent ("*** Return: continue,
 /// b: back, r: redisplay, q: quit (84%) ***"), or nullopt when `line` is not one.

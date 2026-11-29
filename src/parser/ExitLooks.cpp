@@ -219,12 +219,17 @@ ExitLook ExitLookTracker::finish(const Pending &pending)
     } else if (lines.front().startsWith(QStringLiteral("You see nothing special"))) {
         look.kind = ExitLookKindEnum::NOTHING;
     } else if (startsWithAny(lines.front(),
-                             {"It is pitch black", "It's too dark", "It is too dark",
-                              "You can't see", "You cannot see", "You are blind"})) {
+                             {"It is pitch black",
+                              "It's too dark",
+                              "It is too dark",
+                              "You can't see",
+                              "You cannot see",
+                              "You are blind"})) {
         look.kind = ExitLookKindEnum::DARK;
     } else if (startsWithAny(lines.front(), {"Alas, you cannot go that way"})) {
         look.kind = ExitLookKindEnum::NO_EXIT;
-    } else if (startsWithAny(lines.front(), {"Arglebargle", "Huh?!", "Sorry, but you cannot do that"})) {
+    } else if (startsWithAny(lines.front(),
+                             {"Arglebargle", "Huh?!", "Sorry, but you cannot do that"})) {
         look.kind = ExitLookKindEnum::OTHER;
         addReason(look.reasons, "other");
     } else if (lines.size() == 1 && !look.door.isEmpty()) {
