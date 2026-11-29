@@ -473,6 +473,10 @@ add_test(NAME TestXmlElements COMMAND TestXmlElements)
 # Frontend protocol (the core's output, with or without the standalone program's WebSocket)
 if(TRUE)
     set(frontend_SRCS
+        ../src/frontend/FrontendSync.cpp
+        ../src/frontend/FrontendSync.h
+        ../src/sync/Sync.cpp
+        ../src/sync/TextMatch.cpp
         ../src/frontend/FrontendLoginMemory.cpp
         ../src/frontend/FrontendLoginMemory.h
         ../src/frontend/FrontendMessagesAccount.cpp

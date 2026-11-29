@@ -30,6 +30,7 @@ private Q_SLOTS:
     static void inputSubscriptionTest();
     static void errorTest();
     static void mapPositionTest();
+    static void positionSyncTest();
     static void xmlElementTest();
     static void combatEventTest();
     static void timeStateTest();

@@ -222,6 +222,23 @@ std::optional<int64_t> MumeCore::nextTimerDueMs() const
     return core_timers::nextDue();
 }
 
+bool MumeCore::loadSyncMap(const std::string_view path, std::string *const error)
+{
+    QString why;
+    const bool ok = m_impl->frontend->loadSyncMap(QString::fromUtf8(path.data(),
+                                                                   static_cast<qsizetype>(
+                                                                       path.size())),
+                                                  why);
+    if (!ok && error != nullptr) {
+        *error = why.toStdString();
+    }
+    m_impl->log.emplace_back(ok ? "[core] Position sync: map loaded ("
+                                      + std::to_string(m_impl->frontend->sync().roomCount())
+                                      + " rooms)"
+                                : "[core] Position sync: " + why.toStdString());
+    return ok;
+}
+
 std::vector<std::string> MumeCore::takeLog()
 {
     return std::exchange(m_impl->log, {});

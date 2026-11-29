@@ -17,6 +17,7 @@
 #include "FrontendPeer.h"
 #include "FrontendReplayState.h"
 #include "FrontendSession.h"
+#include "FrontendSync.h"
 #include "FrontendSubscriptions.h"
 #include "ImportantLog.h"
 
@@ -115,6 +116,8 @@ private:
     /// The frontend holding m_session, or null when none is driving.
     FrontendPeer *m_driver = nullptr;
 
+    /// The built-in core's position sync over the host's map (FEAT.414); idle until loaded.
+    FrontendSync m_sync;
     /// Runs MMapper.Trade.Request through m_session, and keeps MUME's viewer setting.
     CommandRunner m_runner;
     /// The prioritised Log (MMapper.Log): ranks MUME's lines and keeps the user's rules.
@@ -181,6 +184,11 @@ public:
     /// Publishes MMapper.Map.Position for where MUME says the player is, and keeps it for replay.
     /// Driven by GameObserver::sig2_roomPosition; public so tests can drive it.
     void onRoomPosition(const RoomPosition &position);
+
+public:
+    /// The host's map for the position sync (FrontendSync's file); false with `error` set.
+    NODISCARD bool loadSyncMap(const QString &path, QString &error);
+    NODISCARD const FrontendSync &sync() const { return m_sync; }
 
     /// Publishes MMapper.Weather.Ground for `ground`, naming the current room, and keeps it
     /// for replay. Driven by GameObserver::sig2_groundChanged; public so tests can drive it.

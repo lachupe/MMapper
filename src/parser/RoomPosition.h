@@ -4,6 +4,7 @@
 
 #include "../global/EnumIndexedArray.h"
 #include "../global/macros.h"
+#include "../map/CommandId.h"
 #include "../map/ExitDirection.h"
 #include "../map/mmapper2room.h"
 #include "../map/roomid.h"
@@ -31,4 +32,15 @@ struct NODISCARD RoomPosition final
     QString area;
     RoomTerrainEnum terrain = RoomTerrainEnum::UNDEFINED;
     RoomInfoExits exits{};
+    /// The room's description, where the display showed one (descriptionShown).
+    QString description;
+    bool descriptionShown = false;
+    /// How the player came here (Event.Moved): a direction, LOOK for no movement, UNKNOWN or
+    /// NONE for a move without one.
+    CommandEnum moved = CommandEnum::LOOK;
+    /// The player could see the room: a name that is not the dark or fog line, a room not dark,
+    /// no heavy fog. MUME's missing id then means a room without a number (mumesync).
+    bool canSee = true;
+    // Only the position sync (FrontendSync) reads description, moved and canSee; the package
+    // MMapper.Map.Position publishes them through its `sync` field alone.
 };

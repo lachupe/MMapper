@@ -235,6 +235,8 @@ list(APPEND mmapper_SRCS
         frontend/FrontendReplayState.cpp
         frontend/FrontendReplayState.h
         frontend/FrontendServer.cpp
+        frontend/FrontendSync.cpp
+        frontend/FrontendSync.h
         frontend/FrontendServer.h
         frontend/FrontendSession.cpp
         frontend/FrontendSession.h

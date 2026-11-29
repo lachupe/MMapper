@@ -154,7 +154,9 @@ NODISCARD GmcpMessage makeError(const QString &code, const QString &message);
 /// room display gave them, empty (terrain "UNDEFINED") when neither did. `exits` has one entry
 /// per exit Room.Info listed, keyed by the side's letter (n e s w u d): `serverId` of the room it
 /// leads to where MUME said, and `hidden` true for an exit MUME flags hidden.
-NODISCARD GmcpMessage makeMapPosition(const RoomPosition &position);
+/// `sync`: the built-in core's position sync (FrontendSync), where it runs; absent otherwise.
+NODISCARD GmcpMessage makeMapPosition(const RoomPosition &position,
+                                      const std::optional<QJsonObject> &sync = std::nullopt);
 
 /// MMapper.Xml.Element -- one element from MUME's XML mode, once it closed.
 ///
