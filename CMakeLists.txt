@@ -15,7 +15,7 @@ file(STRINGS "MMAPPER_VERSION" MMAPPER_VERSION)
 message(STATUS "MMapper version ${MMAPPER_VERSION} (${CMAKE_BUILD_TYPE} distribution)")
 
 # Options
-option(WITH_ZLIB "zlib compressed old save backwards compatability" ON)
+option(WITH_ZLIB "Use zlib for MCCP, the compressed connection to MUME" ON)
 if(NOT APPLE AND NOT WIN32)
     option(WITH_OPENSSL "Use OpenSSL for TLS encryption" ON)
 endif()
