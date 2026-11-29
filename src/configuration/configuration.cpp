@@ -242,7 +242,8 @@ ConstString KEY_DRAW_DOOR_NAMES = "Draw door names";
 ConstString KEY_DRAW_NOT_MAPPED_EXITS = "Draw not mapped exits";
 // Renamed (FEAT.416): the old key defaulted to on and was saved as on, which hid the map of a
 // MMapper the user started; the new key starts off for everyone.
-ConstString KEY_PAUSE_WHILE_FRONTEND_ATTACHED = "Pause rendering while a frontend is attached (opt-in)";
+ConstString KEY_PAUSE_WHILE_FRONTEND_ATTACHED
+    = "Pause rendering while a frontend is attached (opt-in)";
 ConstString KEY_DRAW_UPPER_LAYERS_TEXTURED = "Draw upper layers textured";
 ConstString KEY_EMOJI_ENCODE = "encode emoji";
 ConstString KEY_EMOJI_DECODE = "decode emoji";
