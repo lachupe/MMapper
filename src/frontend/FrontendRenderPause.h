@@ -9,9 +9,10 @@
 /// Decides whether MMapper's own map is drawn while frontends are attached.
 ///
 /// A frontend that shows the world itself makes the map canvas redundant, and on an
-/// integrated GPU the two compete for the same GPU and memory bandwidth. So rendering is
-/// paused from the first frontend to connect until the last one disconnects, unless the user
-/// turned that off (Configuration::canvas.pauseWhileFrontendAttached).
+/// integrated GPU the two compete for the same GPU and memory bandwidth. So, when the user turns
+/// it on (Configuration::canvas.pauseWhileFrontendAttached, off by default so that a MMapper
+/// the user started shows its map), rendering is paused from the first frontend to connect
+/// until the last one disconnects.
 ///
 /// Only the decision lives here, so that it can be tested without a window: the setters
 /// return true when isPaused() changed, which is when the caller has something to do.
@@ -19,7 +20,7 @@ class NODISCARD FrontendRenderPause final
 {
 private:
     size_t m_clientCount = 0;
-    bool m_enabled = true;
+    bool m_enabled = false;
 
 public:
     NODISCARD bool isPaused() const { return m_enabled && m_clientCount > 0; }

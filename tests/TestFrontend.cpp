@@ -839,8 +839,15 @@ void TestFrontend::mapIdentityPacingTest()
 
 void TestFrontend::renderPauseTest()
 {
-    // Nothing attached: MMapper draws its map, whatever the setting says.
+    // Off by default (FEAT.416): a frontend attaching leaves MMapper's map drawn.
     FrontendRenderPause pause;
+    QVERIFY(!pause.isEnabled());
+    QVERIFY(!pause.setClientCount(1));
+    QVERIFY(!pause.isPaused());
+    QVERIFY(!pause.setClientCount(0));
+
+    // Nothing attached: MMapper draws its map, whatever the setting says.
+    QVERIFY(!pause.setEnabled(true));
     QVERIFY(pause.isEnabled());
     QVERIFY(!pause.isPaused());
     QVERIFY(!pause.setClientCount(0));

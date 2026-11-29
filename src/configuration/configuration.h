@@ -90,7 +90,7 @@ public:
         // Global multiplier applied to the application's default font point
         // size at startup; 1.0 = unchanged (byte-for-byte no-op).
         double uiFontScale = 1.0;
-        CharacterEncodingEnum characterEncoding = CharacterEncodingEnum::LATIN1;
+        CharacterEncodingEnum characterEncoding = CharacterEncodingEnum::UTF8;
 
     private:
         SUBGROUP();
@@ -186,8 +186,8 @@ public:
         NamedConfig<bool> showUnsavedChanges{"SHOW_UNSAVED_CHANGES", false};
         NamedConfig<bool> showUnmappedExits{"SHOW_UNMAPPED_EXITS", false};
         // Draw nothing while a frontend protocol client is attached; see
-        // FrontendRenderPause.
-        NamedConfig<bool> pauseWhileFrontendAttached{"PAUSE_WHILE_FRONTEND_ATTACHED", true};
+        // FrontendRenderPause. Off by default: a MMapper the user started shows its map.
+        NamedConfig<bool> pauseWhileFrontendAttached{"PAUSE_WHILE_FRONTEND_ATTACHED", false};
         NamedConfig<QString> mapFontFamily{"MAP_FONT_FAMILY", QStringLiteral("Cantarell")};
         NamedConfig<int> mapFontPointSize{"MAP_FONT_POINT_SIZE", platformPointSize(11)};
         bool drawUpperLayersTextured = false;

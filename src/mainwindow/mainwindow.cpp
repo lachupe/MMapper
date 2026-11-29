@@ -31,6 +31,8 @@
 #include "../media/AudioManager.h"
 #include "../media/DescriptionWidget.h"
 #include "../media/MediaLibrary.h"
+#include "../mpi/RemoteEditPanel.h"
+#include "../mpi/remoteedit.h"
 #include "../pathmachine/mmapper2pathmachine.h"
 #include "../preferences/configdialog.h"
 #include "../proxy/connectionlistener.h"
@@ -144,6 +146,8 @@ MainWindow::MainWindow()
     setCurrentFile("");
 
     m_prespammedPath = new PrespammedPath(this);
+
+    m_remoteEdit = new RemoteEdit(this);
 
     m_groupManager = new Mmapper2Group(this);
     m_groupManager->setObjectName("GroupManager");
@@ -311,6 +315,27 @@ MainWindow::MainWindow()
         m_dockDialogAsync = dock;
     });
 
+    // Remote edits (MPI editor/viewer tabs)
+    std::invoke([this] {
+        auto *const w = new RemoteEditPanel{deref(m_remoteEdit), this};
+        auto *const dock = new QDockWidget(tr("Remote Edits Panel"), this);
+        dock->setObjectName("DockWidgetRemoteEdits");
+        dock->setAllowedAreas(Qt::AllDockWidgetAreas);
+        dock->setFeatures(QDockWidget::DockWidgetClosable | QDockWidget::DockWidgetFloatable
+                          | QDockWidget::DockWidgetMovable);
+        addDockWidget(Qt::RightDockWidgetArea, dock);
+        dock->setWidget(w);
+        dock->hide();
+
+        connect(w, &RemoteEditPanel::sig_showRequested, dock, [dock]() {
+            dock->show();
+            dock->raise();
+        });
+
+        w->show();
+        m_dockDialogRemoteEdits = dock;
+    });
+
     m_mumeClock = new MumeClock(getConfig().mumeClock.startEpoch, deref(m_gameObserver), this);
     if constexpr (!NO_UPDATER) {
         m_updateDialog = new UpdateDialog(this);
@@ -345,6 +370,7 @@ MainWindow::MainWindow()
                                                       deref(m_pathMachine),
                                                       deref(m_prespammedPath),
                                                       deref(m_groupManager),
+                                                      deref(m_remoteEdit),
                                                       deref(m_mumeClock),
                                                       deref(m_timers),
                                                       deref(getCanvas()).getCore(),
@@ -369,9 +395,9 @@ MainWindow::MainWindow()
             }
             m_frontendServer = frontend;
 
-            // MMapper's own map is not needed while a frontend shows the world, and costs
-            // GPU time the frontend wants: draw nothing from the first frontend to connect
-            // until the last one disconnects, unless the user turned that off.
+            // A frontend that shows the world may want MMapper's GPU time: when the user turns
+            // the setting on (off by default), draw nothing from the first frontend to connect
+            // until the last one disconnects.
             auto &pauseSetting = setConfig().canvas.pauseWhileFrontendAttached;
             std::ignore = m_frontendRenderPause.setEnabled(pauseSetting.get());
             pauseSetting.registerChangeCallback(m_lifetime, [this]() {
@@ -686,6 +712,32 @@ void MainWindow::wireConnections()
             &FindRoomsDlg::sig_editSelection,
             this,
             &MainWindow::slot_onEditRoomSelection);
+
+    deref(m_gameObserver).sig2_sentToUserGmcp.connect(m_lifetime, [this](const GmcpMessage &msg) {
+        // While the driving frontend has claimed the viewer, a viewed text (GMCP
+        // MUME.Client.View) goes to it as MMapper.View.Text instead, and MMapper opens
+        // no window of its own.
+        GameObserver &observer = deref(m_gameObserver);
+        if (msg.isMumeClientView() && observer.isViewerClaimed()) {
+            if (const auto doc = msg.getJsonDocument()) {
+                if (const auto obj = doc->getObject()) {
+                    observer.observeViewText(
+                        ViewText{obj->getString("title").value_or("View text..."),
+                                 obj->getString("text").value_or("")});
+                }
+            }
+            return;
+        }
+        m_remoteEdit->slot_parseGmcpInput(msg);
+    });
+
+    deref(m_gameObserver).sig2_disconnected.connect(m_lifetime, [this]() {
+        m_remoteEdit->onDisconnected();
+    });
+
+    deref(m_gameObserver).sig2_connected.connect(m_lifetime, [this]() {
+        m_remoteEdit->announcePendingDrafts();
+    });
 }
 
 void MainWindow::slot_log(const QString &mod, const QString &message)
@@ -1428,6 +1480,7 @@ void MainWindow::setupMenuBar()
     sidepanels->addAction(m_dockDialogDescription->toggleViewAction());
     sidepanels->addAction(m_dockDialogTimers->toggleViewAction());
     sidepanels->addAction(m_dockDialogAsync->toggleViewAction());
+    sidepanels->addAction(m_dockDialogRemoteEdits->toggleViewAction());
     windowMenu->addSeparator();
     windowMenu->addAction(showStatusBarAct);
     windowMenu->addAction(showScrollBarsAct);
@@ -1855,6 +1908,10 @@ void MainWindow::closeEvent(QCloseEvent *const event)
     }
 
     asyncIO.setClosedForBusiness();
+    // RemoteEdit sessions aren't registered with async_tasks (see RemoteEdit::shutdown()
+    // for why); tear them down here, synchronously, so no GMCP cancel is sent and every
+    // open edit/draft survives on disk for recovery on next launch.
+    m_remoteEdit->shutdown();
     async_tasks::cancel_all(); /* note: this can only cancel tasks that allow it */
 
     if (asyncIO.isRunningOnBackgroundThread()) {

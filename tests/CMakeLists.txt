@@ -680,6 +680,8 @@ set(mainwindow_SRCS
     ../src/global/Version.h
     ../src/mainwindow/AudioVolumeSlider.cpp
     ../src/mainwindow/AudioVolumeSlider.h
+    ../src/mainwindow/FindRoomTreeWidgetItem.cpp
+    ../src/mainwindow/FindRoomTreeWidgetItem.h
     ../src/mainwindow/UpdateChecker.cpp
     ../src/mainwindow/UpdateChecker.h
     )
@@ -892,6 +894,24 @@ set_target_properties(
 )
 add_test(NAME TestTimer COMMAND TestTimer)
 
+# Remote edit draft store
+set(remote_edit_draft_store
+        ../src/mpi/RemoteEditDraftStore.cpp
+        ../src/mpi/RemoteEditDraftStore.h
+)
+set(TestRemoteEditDraftStore TestRemoteEditDraftStore.cpp)
+add_executable(TestRemoteEditDraftStore ${remote_edit_draft_store} ${TestRemoteEditDraftStore})
+add_dependencies(TestRemoteEditDraftStore mm_global)
+target_link_libraries(TestRemoteEditDraftStore mm_global Qt6::Test coverage_config)
+set_target_properties(
+        TestRemoteEditDraftStore PROPERTIES
+        CXX_STANDARD 20
+        CXX_STANDARD_REQUIRED ON
+        CXX_EXTENSIONS OFF
+        COMPILE_FLAGS "${WARNING_FLAGS}"
+)
+add_test(NAME TestRemoteEditDraftStore COMMAND TestRemoteEditDraftStore)
+
 # Room panel mob
 set(room_mob
         ../src/roompanel/RoomMob.h
@@ -999,6 +1019,11 @@ set(TestClient_SRCS
     TestClient.h
     ../src/client/InputHistory.cpp
     ../src/client/InputHistory.h
+    ../src/mpi/MumeEditOptions.h
+    ../src/mpi/MumeEditOptionsJson.cpp
+    ../src/mpi/MumeEditOptionsJson.h
+    ../src/proxy/GmcpMessage.cpp
+    ../src/proxy/GmcpMessage.h
     ../src/mpi/RemoteEditDocumentOps.cpp
     ../src/mpi/RemoteEditDocumentOps.h
 )

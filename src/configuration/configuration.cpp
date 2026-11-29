@@ -240,7 +240,9 @@ ConstString KEY_DISPLAY_XP_STATUS = "Display XP status bar widget";
 ConstString KEY_DISPLAY_CLOCK = "Display clock";
 ConstString KEY_DRAW_DOOR_NAMES = "Draw door names";
 ConstString KEY_DRAW_NOT_MAPPED_EXITS = "Draw not mapped exits";
-ConstString KEY_PAUSE_WHILE_FRONTEND_ATTACHED = "Pause rendering while a frontend is attached";
+// Renamed (FEAT.416): the old key defaulted to on and was saved as on, which hid the map of a
+// MMapper the user started; the new key starts off for everyone.
+ConstString KEY_PAUSE_WHILE_FRONTEND_ATTACHED = "Pause rendering while a frontend is attached (opt-in)";
 ConstString KEY_DRAW_UPPER_LAYERS_TEXTURED = "Draw upper layers textured";
 ConstString KEY_EMOJI_ENCODE = "encode emoji";
 ConstString KEY_EMOJI_DECODE = "decode emoji";
@@ -478,7 +480,7 @@ NODISCARD static CharacterEncodingEnum sanitizeCharacterEncoding(const uint32_t 
     }
 
     qWarning() << "invalid CharacterEncodingEnum:" << input;
-    return CharacterEncodingEnum::LATIN1;
+    return CharacterEncodingEnum::UTF8;
 }
 
 NODISCARD static AutoLoggerEnum sanitizeAutoLoggerState(const int input)
@@ -648,7 +650,7 @@ void Configuration::GeneralSettings::read(const QSettings &conf)
     checkForUpdate = conf.value(KEY_CHECK_FOR_UPDATE, true).toBool();
     uiFontScale = std::clamp(conf.value(KEY_UI_FONT_SCALE, 1.0).toDouble(), 0.5, 3.0);
     characterEncoding = sanitizeCharacterEncoding(
-        conf.value(KEY_CHARACTER_ENCODING, static_cast<uint32_t>(CharacterEncodingEnum::LATIN1))
+        conf.value(KEY_CHARACTER_ENCODING, static_cast<uint32_t>(CharacterEncodingEnum::UTF8))
             .toUInt());
     m_theme = sanitizeTheme(
         conf.value(KEY_THEME, static_cast<uint32_t>(ThemeEnum::System)).toUInt());
@@ -708,7 +710,7 @@ void Configuration::CanvasSettings::read(const QSettings &conf)
     showMissingMapId.set(conf.value(KEY_SHOW_MISSING_MAP_ID, true).toBool());
     showUnsavedChanges.set(conf.value(KEY_SHOW_UNSAVED_CHANGES, true).toBool());
     showUnmappedExits.set(conf.value(KEY_DRAW_NOT_MAPPED_EXITS, true).toBool());
-    pauseWhileFrontendAttached.set(conf.value(KEY_PAUSE_WHILE_FRONTEND_ATTACHED, true).toBool());
+    pauseWhileFrontendAttached.set(conf.value(KEY_PAUSE_WHILE_FRONTEND_ATTACHED, false).toBool());
     drawUpperLayersTextured = conf.value(KEY_DRAW_UPPER_LAYERS_TEXTURED, false).toBool();
     drawDoorNames = conf.value(KEY_DRAW_DOOR_NAMES, true).toBool();
     backgroundColor = lookupColor(KEY_BACKGROUND_COLOR, DEFAULT_BGCOLOR);
