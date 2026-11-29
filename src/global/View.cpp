@@ -3,8 +3,6 @@
 
 #include "View.h"
 
-#include "../map/CommandId.h"
-#include "../map/mmapper2room.h"
 #include "EnumIndexedArray.h"
 
 namespace {
