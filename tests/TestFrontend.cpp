@@ -2157,15 +2157,15 @@ void TestFrontend::rememberLoginTest()
     // MUME's lines through the login tracker (the `login` of the state), the frontend's answers
     // noted at the prompt MUME waits at (handleInput), the account menu accepting it -- with every
     // package the server would publish for it kept, and its replay cache filled as the server
-    // fills it. The pass phrase reaches the keychain's hand-over (takeAccepted) and nothing else.
+    // fills it. The pass phrase reaches the auto-login's hand-over (takeAccepted) and nothing else.
     const QString phrase = QStringLiteral("s3cret phrase");
     const QString wrong = QStringLiteral("wr0ng-phrase");
     LoginLinesTracker tracker;
     LoginPrompt prompt;
-    LoginMemory memory{true};
+    LoginMemory memory;
     FrontendReplayCache cache;
     std::vector<GmcpMessage> published;
-    QString remembered; // what the configuration says once the keychain has stored it
+    QString remembered; // what the configuration says once it holds the login
     std::optional<LoginMemory::Credentials> stored;
 
     const auto state = [&]() {
@@ -2176,8 +2176,7 @@ void TestFrontend::rememberLoginTest()
                                                   GameStateEnum::MENU,
                                                   QStringLiteral("unknown"),
                                                   prompt,
-                                                  remembered,
-                                                  memory.unavailableReason());
+                                                  remembered);
         published.push_back(msg);
         return msg;
     };
@@ -2190,11 +2189,11 @@ void TestFrontend::rememberLoginTest()
         }
     };
     const auto accepted = [&]() {
-        // FrontendServer::rememberAccepted(): the credentials go to the keychain, and once it
-        // has stored them the configuration names the account.
+        // FrontendServer::rememberAccepted(): the credentials go to the configuration in
+        // memory, which then names the account.
         stored = memory.takeAccepted();
         if (stored.has_value()) {
-            remembered = rememberedAccountName(stored->account, true, true, true);
+            remembered = rememberedAccountName(stored->account, true, true);
         }
     };
 
@@ -2224,7 +2223,7 @@ void TestFrontend::rememberLoginTest()
 
     // With it: the name at the name prompt, a refused pass phrase, then the right one.
     tracker.reset();
-    QVERIFY(memory.setRequested(true));
+    memory.setRequested(true);
     mud(QStringLiteral("By what name do you wish to be known? "), true);
     QCOMPARE(prompt.kind, LoginPromptKindEnum::NAME);
     memory.noteSent(prompt.kind, QStringLiteral("dmitry"));
@@ -2269,45 +2268,22 @@ void TestFrontend::rememberLoginTest()
     }
 
     // Lines sent outside a login prompt, or after the request was withdrawn, are not held.
-    QVERIFY(memory.setRequested(true));
+    memory.setRequested(true);
     memory.noteSent(LoginPromptKindEnum::NONE, QStringLiteral("say hello"));
     memory.noteSent(LoginPromptKindEnum::NAME, QStringLiteral("other"));
-    QVERIFY(memory.setRequested(false));
+    memory.setRequested(false);
     memory.noteSent(LoginPromptKindEnum::PASSWORD, phrase);
     QVERIFY(!memory.takeAccepted().has_value());
     // MUME going drops what was held.
-    QVERIFY(memory.setRequested(true));
+    memory.setRequested(true);
     memory.noteSent(LoginPromptKindEnum::NAME, QStringLiteral("other"));
     memory.noteSent(LoginPromptKindEnum::PASSWORD, phrase);
     memory.reset();
     QVERIFY(!memory.takeAccepted().has_value());
 
-    // Without a keychain the request is refused, and the state says why; a configuration that
-    // says auto-login is on remembers nothing there either.
-    LoginMemory bare{false};
-    QVERIFY(!bare.setRequested(true));
-    QVERIFY(!bare.requested());
-    bare.noteSent(LoginPromptKindEnum::NAME, QStringLiteral("dmitry"));
-    bare.noteSent(LoginPromptKindEnum::PASSWORD, phrase);
-    QVERIFY(!bare.takeAccepted().has_value());
-    QCOMPARE(bare.unavailableReason(), QString::fromLatin1(LoginMemory::NO_KEYCHAIN));
-    QVERIFY(rememberedAccountName(QStringLiteral("dmitry"), true, true, false).isEmpty());
-    QVERIFY(rememberedAccountName(QStringLiteral("dmitry"), false, true, true).isEmpty());
-    QVERIFY(rememberedAccountName(QStringLiteral("dmitry"), true, false, true).isEmpty());
-    const QJsonObject refused = payloadOf(
-        frontend_messages::makeSessionState(true,
-                                            true,
-                                            true,
-                                            GameStateEnum::MENU,
-                                            QStringLiteral("unknown"),
-                                            LoginPrompt{},
-                                            rememberedAccountName(QStringLiteral("dmitry"),
-                                                                  true,
-                                                                  true,
-                                                                  bare.keychainAvailable()),
-                                            bare.unavailableReason()));
-    QVERIFY(refused["rememberedAccount"].isNull());
-    QCOMPARE(refused["rememberUnavailable"].toString(), QStringLiteral("no keychain"));
+    // An account is remembered only with its pass phrase and the auto-login on.
+    QVERIFY(rememberedAccountName(QStringLiteral("dmitry"), false, true).isEmpty());
+    QVERIFY(rememberedAccountName(QStringLiteral("dmitry"), true, false).isEmpty());
 }
 
 void TestFrontend::accountTest()
@@ -3323,12 +3299,9 @@ void TestFrontend::logLineTest()
 
 void TestFrontend::logRulesTest()
 {
-    QTemporaryDir dir;
-    const QString path = dir.filePath(QStringLiteral("MMapper-log-rules.json"));
     LogClients clients;
     ImportantLog log{[&clients](const GmcpMessage &msg) { clients.publish(msg); }};
     log.loadDefaults(logDefaults());
-    log.loadUserFile(path);
 
     // Session.State says the Log is there.
     QCOMPARE(payloadOf(frontend_messages::makeSessionState(true, true, true))["log"].toInt(), 1);
@@ -3341,7 +3314,7 @@ void TestFrontend::logRulesTest()
     QCOMPARE(clients.toLog.size(), size_t{1});
     QVERIFY(clients.toSession.empty());
     QCOMPARE(payloadOf(rules)["defaults"].toInt(), 4);
-    QCOMPARE(payloadOf(rules)["file"].toString(), path);
+    QVERIFY(!payloadOf(rules).contains("file"));
     QCOMPARE(payloadOf(rules)["version"].toInt(), 1);
     QVERIFY(payloadOf(rules)["user"].toArray().isEmpty());
 
@@ -3357,14 +3330,13 @@ void TestFrontend::logRulesTest()
     QCOMPARE(payloadOf(observing.toClient.at(0))["ok"].toBool(), false);
     QCOMPARE(payloadOf(observing.toClient.at(0))["error"].toString(), QStringLiteral("read-only"));
     QCOMPARE(payloadOf(observing.toClient.at(1))["code"].toString(), QStringLiteral("read-only"));
-    QVERIFY(!QFile::exists(path));
     QCOMPARE(payloadOf(log.handle(parse(R"(MMapper.Log.DeleteRule {"requestId":"r9","id":"d.ok"})"),
                                   false)
                            .toClient.at(0))["error"]
                  .toString(),
              QStringLiteral("read-only"));
 
-    // The driving frontend adds a rule: saved, answered, and the rules go to every subscriber.
+    // The driving frontend adds a rule: kept, answered, and the rules go to every subscriber.
     const auto added = log.handle(
         parse(
             R"(MMapper.Log.SetRule {"requestId":"r5","rule":{"text":"<N> pats you on the head.","priority":1},"sample":"Kili pats you on the head."})"),
@@ -3375,7 +3347,6 @@ void TestFrontend::logRulesTest()
     QCOMPARE(saved["ok"].toBool(), true);
     QCOMPARE(saved["id"].toString(), QStringLiteral("u1"));
     QCOMPARE(saved["samplePriority"].toInt(), 1);
-    QVERIFY(QFile::exists(path));
     clients.publish(log.rulesMessage());
     const QJsonObject after = payloadOf(clients.toLog.back());
     QCOMPARE(after["user"].toArray().size(), 1);

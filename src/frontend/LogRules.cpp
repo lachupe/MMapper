@@ -8,12 +8,8 @@
 #include <utility>
 
 #include <QDebug>
-#include <QDir>
-#include <QFile>
-#include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonValue>
-#include <QSaveFile>
 
 namespace {
 
@@ -642,54 +638,6 @@ bool LogRuleSet::loadDefaults(const QByteArray &json, QString *const error)
     return true;
 }
 
-void LogRuleSet::loadUserFile(const QString &path)
-{
-    m_path = path;
-    m_user.clear();
-    m_disabled.clear();
-    m_fileVersion = VERSION;
-    m_unreadable.clear();
-    QFile file{path};
-    if (!file.exists()) {
-        rebuild();
-        return;
-    }
-    if (!file.open(QIODevice::ReadOnly)) {
-        m_unreadable = file.errorString();
-        qWarning() << "[log] cannot read" << path << m_unreadable;
-        rebuild();
-        return;
-    }
-    QJsonParseError parseError;
-    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll(), &parseError);
-    if (!doc.isObject()) {
-        m_unreadable = parseError.errorString();
-        qWarning() << "[log] cannot read" << path << m_unreadable;
-        rebuild();
-        return;
-    }
-    const QJsonObject obj = doc.object();
-    m_fileVersion = std::max(VERSION, obj.value(QStringLiteral("version")).toInt(VERSION));
-    if (const auto disabled = stringList(obj.value(QStringLiteral("disabled")))) {
-        m_disabled = *disabled;
-    }
-    for (const QJsonValue &value : obj.value(QStringLiteral("rules")).toArray()) {
-        QString why;
-        auto rule = parseRule(value.toObject(), false, &why);
-        if (!rule.has_value()) {
-            // Kept as it is, so that saving does not lose it, and never matched.
-            LogRule kept;
-            kept.json = value.toObject();
-            kept.id = kept.json.value(QStringLiteral("id")).toString();
-            kept.inactiveReason = QStringLiteral("invalid: %1").arg(why);
-            m_user.push_back(std::move(kept));
-            continue;
-        }
-        m_user.push_back(std::move(*rule));
-    }
-    rebuild();
-}
-
 QString LogRuleSet::nextUserId() const
 {
     static const QRegularExpression numbered{QStringLiteral(R"(^u(\d+)$)")};
@@ -705,18 +653,6 @@ QString LogRuleSet::nextUserId() const
 LogRuleSet::Edit LogRuleSet::setRule(const QJsonObject &obj, const QString &nowIso)
 {
     Edit edit;
-    if (newerFile()) {
-        edit.error = QStringLiteral("newer-file");
-        edit.message = QStringLiteral("The rule file is of a newer MMapper (version %1)")
-                           .arg(m_fileVersion);
-        return edit;
-    }
-    if (!m_unreadable.isEmpty()) {
-        edit.error = QStringLiteral("unwritable");
-        edit.message = QStringLiteral("The rule file could not be read (%1); it is left as it is")
-                           .arg(m_unreadable);
-        return edit;
-    }
     QString why;
     auto parsed = parseRule(obj, true, &why);
     if (!parsed.has_value()) {
@@ -734,17 +670,9 @@ LogRuleSet::Edit LogRuleSet::setRule(const QJsonObject &obj, const QString &nowI
         rule.json[QStringLiteral("created")] = nowIso;
     }
 
-    std::vector<LogRule> before = m_user;
     std::erase_if(m_user, [&rule](const LogRule &one) { return one.id == rule.id; });
     // Newest last: an edited rule is the newest of its layer.
     m_user.push_back(rule);
-    QString error;
-    if (!save(&error)) {
-        m_user = std::move(before);
-        edit.error = QStringLiteral("unwritable");
-        edit.message = error;
-        return edit;
-    }
     rebuild();
     edit.ok = true;
     edit.id = rule.id;
@@ -755,20 +683,6 @@ LogRuleSet::Edit LogRuleSet::deleteRule(const QString &id)
 {
     Edit edit;
     edit.id = id;
-    if (newerFile()) {
-        edit.error = QStringLiteral("newer-file");
-        edit.message = QStringLiteral("The rule file is of a newer MMapper (version %1)")
-                           .arg(m_fileVersion);
-        return edit;
-    }
-    if (!m_unreadable.isEmpty()) {
-        edit.error = QStringLiteral("unwritable");
-        edit.message = QStringLiteral("The rule file could not be read (%1); it is left as it is")
-                           .arg(m_unreadable);
-        return edit;
-    }
-    std::vector<LogRule> before = m_user;
-    const QStringList disabledBefore = m_disabled;
     const auto removed = std::erase_if(m_user, [&id](const LogRule &one) { return one.id == id; });
     if (removed == 0) {
         const bool isDefault = std::any_of(m_defaults.begin(),
@@ -783,61 +697,9 @@ LogRuleSet::Edit LogRuleSet::deleteRule(const QString &id)
             m_disabled.append(id);
         }
     }
-    QString error;
-    if (!save(&error)) {
-        m_user = std::move(before);
-        m_disabled = disabledBefore;
-        edit.error = QStringLiteral("unwritable");
-        edit.message = error;
-        return edit;
-    }
     rebuild();
     edit.ok = true;
     return edit;
-}
-
-QJsonObject LogRuleSet::toFileJson() const
-{
-    QJsonObject obj;
-    obj[QStringLiteral("version")] = VERSION;
-    obj[QStringLiteral("disabled")] = QJsonArray::fromStringList(m_disabled);
-    QJsonArray rules;
-    for (const LogRule &rule : m_user) {
-        rules.append(rule.json);
-    }
-    obj[QStringLiteral("rules")] = rules;
-    return obj;
-}
-
-bool LogRuleSet::save(QString *const error) const
-{
-    if (m_path.isEmpty()) {
-        *error = QStringLiteral("MMapper has no file for the rules");
-        return false;
-    }
-    if (!QDir{}.mkpath(QFileInfo{m_path}.absolutePath())) {
-        *error = QStringLiteral("Cannot make the folder of %1").arg(m_path);
-        return false;
-    }
-    if (QFile::exists(m_path)) {
-        // The file as it was, kept once.
-        const QString backup = m_path + QStringLiteral(".bak");
-        QFile::remove(backup);
-        if (!QFile::copy(m_path, backup)) {
-            qWarning() << "[log] could not keep" << backup;
-        }
-    }
-    QSaveFile file{m_path};
-    if (!file.open(QIODevice::WriteOnly)) {
-        *error = file.errorString();
-        return false;
-    }
-    file.write(QJsonDocument{toFileJson()}.toJson(QJsonDocument::Indented));
-    if (!file.commit()) {
-        *error = file.errorString();
-        return false;
-    }
-    return true;
 }
 
 LogResult LogRuleSet::classify(const LogLine &line, const LogContext &context) const
@@ -900,7 +762,6 @@ QJsonObject LogRuleSet::toRulesJson() const
 {
     QJsonObject obj;
     obj[QStringLiteral("version")] = VERSION;
-    obj[QStringLiteral("file")] = m_path;
     QJsonArray user;
     for (const LogRule &rule : m_user) {
         user.append(rule.json);
@@ -920,10 +781,6 @@ QJsonObject LogRuleSet::toRulesJson() const
         }
     }
     obj[QStringLiteral("inactive")] = inactive;
-    if (newerFile()) {
-        // Read, and left as it is: edits are refused with `newer-file`.
-        obj[QStringLiteral("fileVersion")] = m_fileVersion;
-    }
     return obj;
 }
 

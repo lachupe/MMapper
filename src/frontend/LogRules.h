@@ -20,8 +20,8 @@
 /// The rules of the prioritised Log (MMapper.Log, spec section 37.2): which priority, 0 to 10,
 /// and which route a line of MUME's gets.
 ///
-/// Two layers: the shipped defaults (`:/log/rules.json`) and the user's file
-/// (`MMapper-log-rules.json` beside MMapper's settings file). A rule matches on the line's plain
+/// Two layers: the shipped defaults (`:/log/rules.json`) and the user's rules, which the driving
+/// frontend sends (MMapper.Log.SetRule) and which are kept in memory for this run only. A rule matches on the line's plain
 /// text (`text`, a template matched against the whole trimmed line, or `regex`, unanchored, for
 /// hand-written defaults), on its tags (`tags` all present, `notTags` none) and on the situation
 /// (`when`). Among the rules that match, the user layer beats the defaults; within a layer a
@@ -152,7 +152,7 @@ public:
     struct NODISCARD Edit final
     {
         bool ok = false;
-        /// `invalid-rule`, `unwritable` or `newer-file` when not ok.
+        /// `invalid-rule` when not ok.
         QString error;
         QString message;
         QString id;
@@ -163,11 +163,6 @@ private:
     std::vector<LogRule> m_user;
     QStringList m_disabled;
     QSet<QString> m_disabledSet;
-    QString m_path;
-    /// The user file's own version, when it is newer than VERSION: read, never written.
-    int m_fileVersion = VERSION;
-    /// The user file exists but could not be read: it is not overwritten either.
-    QString m_unreadable;
 
     /// Indexes into one layer: a template by one of the whole words the line must have (the
     /// one fewest templates share), and the rest (regexes, tags-only rules, templates without a
@@ -183,10 +178,6 @@ private:
 public:
     /// Reads the shipped defaults. False, with `error` set, when the document is no rule file.
     NODISCARD bool loadDefaults(const QByteArray &json, QString *error = nullptr);
-    /// Reads the user's file at `path`, which becomes the file edits are saved to. A missing
-    /// file is an empty user layer.
-    void loadUserFile(const QString &path);
-
     /// Parses one rule. `strict` (a rule sent by a frontend) refuses what `strict == false` (a
     /// file) loads inactive: an unknown `when` key or tag. Nullopt with `error` set for a rule
     /// that cannot be used at all.
@@ -194,9 +185,8 @@ public:
                                                       bool strict,
                                                       QString *error);
 
-    /// MMapper.Log.SetRule: adds the rule (named `u<n>`) or replaces the user rule with its id,
-    /// and saves. Not ok when the rule is invalid, the file newer or unwritable; nothing changes
-    /// then.
+    /// MMapper.Log.SetRule: adds the rule (named `u<n>`) or replaces the user rule with its id.
+    /// Not ok when the rule is invalid; nothing changes then.
     NODISCARD Edit setRule(const QJsonObject &rule, const QString &nowIso);
     /// MMapper.Log.DeleteRule: removes a user rule, or disables a default one.
     NODISCARD Edit deleteRule(const QString &id);
@@ -207,17 +197,12 @@ public:
     /// defaults, the count of defaults and the inactive rules with why.
     NODISCARD QJsonObject toRulesJson() const;
 
-    NODISCARD const QString &filePath() const { return m_path; }
     NODISCARD size_t defaultCount() const { return m_defaults.size(); }
     NODISCARD const std::vector<LogRule> &userRules() const { return m_user; }
     NODISCARD const QStringList &disabled() const { return m_disabled; }
-    NODISCARD bool newerFile() const { return m_fileVersion > VERSION; }
 
 private:
     NODISCARD static Index buildIndex(const std::vector<LogRule> &rules);
     void rebuild();
-    /// Writes the user layer; false with `error` set when it could not.
-    NODISCARD bool save(QString *error) const;
-    NODISCARD QJsonObject toFileJson() const;
     NODISCARD QString nextUserId() const;
 };

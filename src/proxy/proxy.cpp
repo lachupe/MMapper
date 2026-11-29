@@ -7,7 +7,6 @@
 #include "proxy.h"
 
 #include "../clock/mumeclock.h"
-#include "../configuration/PasswordConfig.h"
 #include "../configuration/configuration.h"
 #include "../global/LineUtils.h"
 #include "../global/MakeQPointer.h"
@@ -467,8 +466,8 @@ void Proxy::allocMudTelnet()
         {
             const auto &account = getConfig().account;
             if (account.rememberLogin && !account.accountName.isEmpty() && account.accountPassword) {
-                // fetch asynchronously from keychain
-                getProxy().getPasswordConfig().getPassword();
+                // held in memory for this run (MMapper.Session.RememberLogin)
+                getProxy().getMudTelnet().onLoginCredentials(account.accountName, account.password);
             }
         }
 
@@ -632,21 +631,6 @@ void Proxy::allocParser()
                                                             this,
                                                             deref(out),
                                                             deref(parserCommon));
-
-    /* The login credentials are fetched asynchronously because the OS will prompt the user for permission */
-    pipe.mud.passwordConfig = std::make_unique<PasswordConfig>(this);
-    QObject::connect(pipe.mud.passwordConfig.get(),
-                     &PasswordConfig::sig_error,
-                     this,
-                     [](const QString &err) { qWarning() << err; });
-
-    QObject::connect(pipe.mud.passwordConfig.get(),
-                     &PasswordConfig::sig_incomingPassword,
-                     this,
-                     [this](const QString &password) {
-                         getMudTelnet().onLoginCredentials(getConfig().account.accountName,
-                                                           password);
-                     });
 }
 
 void Proxy::allocMpiFilter()

@@ -34,7 +34,6 @@ class MudTelnet;
 class MumeClock;
 class MumeFallbackSocket;
 class MumeXmlParser;
-class PasswordConfig;
 class TelnetLineFilter;
 class UserTelnet;
 
@@ -115,7 +114,6 @@ private:
             std::unique_ptr<MpiFilter> mpiFilterFromMud;
             std::unique_ptr<MpiFilterToMud> mpiFilterToMud;
             std::unique_ptr<MumeXmlParser> mudParser;
-            std::unique_ptr<PasswordConfig> passwordConfig;
         };
         Mud mud;
 
@@ -259,10 +257,6 @@ private:
     }
     NODISCARD MumeXmlParser &getMudParser() { return deref(getPipeline().mud.mudParser); }
     NODISCARD AbstractParser &getUserParser() { return deref(getPipeline().user.userParser); }
-    NODISCARD PasswordConfig &getPasswordConfig()
-    {
-        return deref(getPipeline().mud.passwordConfig);
-    }
 
 private:
     NODISCARD const Pipeline &getPipeline() const { return deref(m_pipeline); }

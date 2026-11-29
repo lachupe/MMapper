@@ -97,7 +97,6 @@ public:
     /// The shipped defaults, `:/log/rules.json` unless given.
     void loadDefaults();
     void loadDefaults(const QByteArray &json);
-    void loadUserFile(const QString &path) { m_rules.loadUserFile(path); }
     NODISCARD const LogRuleSet &rules() const { return m_rules; }
 
     void receiveFacts(const LineFacts &facts);

@@ -51,8 +51,8 @@ NODISCARD std::optional<uint16_t> parsePort(const QString &text)
     return static_cast<uint16_t>(value);
 }
 
-/// Applies the command line to the settings read from the file. Returns false, having said why,
-/// for a value that is not one.
+/// Applies the command line to the settings, which start from MMapper's defaults: the core
+/// backend reads no settings file. Returns false, having said why, for a value that is not one.
 NODISCARD bool applyCommandLine(const QCommandLineParser &parser,
                                 const QCommandLineOption &host,
                                 const QCommandLineOption &port,
@@ -125,28 +125,23 @@ int main(int argc, char **argv)
     QCommandLineParser parser;
     parser.setApplicationDescription(
         "MMapper's headless core: connects to MUME, offers the telnet proxy port and publishes "
-        "the frontend protocol. Options override MMapper's settings file for this run only.");
+        "the frontend protocol. It reads and writes no settings file: these options are all there is.");
     parser.addHelpOption();
     parser.addVersionOption();
-    const QCommandLineOption host{"mume-host",
-                                  "MUME's host (settings: Connection/Server name).",
-                                  "host"};
-    const QCommandLineOption port{"mume-port",
-                                  "MUME's port (settings: Connection/Remote port number).",
-                                  "port"};
+    const QCommandLineOption host{"mume-host", "MUME's host (default mume.org).", "host"};
+    const QCommandLineOption port{"mume-port", "MUME's port (default 4242).", "port"};
     const QCommandLineOption allowInsecure{"allow-insecure",
                                            "Allow a plain-text connection when no encrypted one "
-                                           "can be made (settings: TLS encryption off). TLS is "
-                                           "always tried first."};
+                                           "can be made. TLS is always tried first."};
     const QCommandLineOption proxyPort{"proxy-port",
-                                       "The local telnet proxy port (settings: Local port number).",
+                                       "The local telnet proxy port (default 4242).",
                                        "port"};
     const QCommandLineOption listenAny{"listen-any",
                                        "The proxy port listens on every interface, not only "
                                        "localhost."};
     const QCommandLineOption frontendPort{"frontend-port",
                                           "Turns the frontend WebSocket on, on this loopback "
-                                          "port (settings: Frontend protocol enabled/port).",
+                                          "port (it is off without this option).",
                                           "port"};
     const QCommandLineOption noFrontend{"no-frontend", "Turns the frontend WebSocket off."};
     for (const auto *option :
@@ -215,6 +210,5 @@ int main(int argc, char **argv)
 #ifndef MMAPPER_NO_FRONTEND
     frontend.reset();
 #endif
-    getConfig().write();
     return ret;
 }

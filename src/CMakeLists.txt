@@ -6,8 +6,6 @@ set(mmapper_SRCS
     clock/mumeclock.h
     clock/mumemoment.cpp
     clock/mumemoment.h
-    configuration/PasswordConfig.cpp
-    configuration/PasswordConfig.h
     configuration/configuration.cpp
     configuration/configuration.h
     global/AnsiOstream.cpp
@@ -322,10 +320,6 @@ foreach(target mmapper-core mm_global mm_map)
         add_dependencies(${target} immer)
     endif()
 endforeach()
-set_target_properties(mmapper-core PROPERTIES
-  INSTALL_RPATH "${QTKEYCHAIN_LIBRARY_DIR}"
-  BUILD_WITH_INSTALL_RPATH ON
-)
 target_link_libraries(mm_global PUBLIC Qt6::Core coverage_config)
 target_link_libraries(mm_map PUBLIC mm_global Qt6::Core coverage_config)
 add_dependencies(mmapper-core mm_global mm_map)
@@ -353,14 +347,6 @@ endif()
 
 if(WITH_WEBSOCKET OR WITH_FRONTEND)
     target_link_libraries(mmapper-core PUBLIC Qt6::WebSockets)
-endif()
-
-if(WITH_QTKEYCHAIN)
-    target_include_directories(mmapper-core SYSTEM PUBLIC ${QTKEYCHAIN_INCLUDE_DIR})
-    target_link_libraries(mmapper-core PUBLIC ${QTKEYCHAIN_LIBRARY})
-    if(NOT QTKEYCHAIN_FOUND)
-        add_dependencies(mmapper-core qtkeychain)
-    endif()
 endif()
 
 if(USE_TIDY)

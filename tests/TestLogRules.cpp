@@ -21,7 +21,6 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QTemporaryDir>
 #include <QtTest/QtTest>
 
 namespace {
@@ -76,15 +75,6 @@ NODISCARD QJsonObject payloadOf(const GmcpMessage &msg)
 NODISCARD GmcpMessage gmcp(const char *const raw)
 {
     return GmcpMessage::fromRawBytes(QByteArray{raw});
-}
-
-NODISCARD QByteArray readAll(const QString &path)
-{
-    QFile file{path};
-    if (!file.open(QIODevice::ReadOnly)) {
-        return QByteArray{};
-    }
-    return file.readAll();
 }
 
 /// The readers as MumeXmlParser::parse() drives them, and the record it makes of each chunk:
@@ -215,7 +205,6 @@ void TestLogRules::templateTest()
 
 void TestLogRules::precedenceTest()
 {
-    QTemporaryDir dir;
     LogRuleSet rules;
     QVERIFY(rules.loadDefaults(rulesDoc(R"([
         {"id":"d.say","tags":["comm.say"],"priority":6},
@@ -225,7 +214,6 @@ void TestLogRules::precedenceTest()
         {"id":"d.newer","text":"<N> says '<Q>'","priority":4},
         {"id":"d.regex","regex":"tells the group","priority":8},
         {"id":"d.not","tags":["comm"],"notTags":["comm.say"],"priority":1}])")));
-    rules.loadUserFile(dir.filePath(QStringLiteral("rules.json")));
     const QStringList say{QStringLiteral("comm"), QStringLiteral("comm.say")};
     const LogContext calm;
     LogContext fight;
@@ -390,11 +378,9 @@ void TestLogRules::hpDropTest()
 
 void TestLogRules::errorCodesTest()
 {
-    QTemporaryDir dir;
     const QString now = QStringLiteral("2026-10-10T21:04:00Z");
     LogRuleSet rules;
     QVERIFY(rules.loadDefaults(rulesDoc("[]")));
-    rules.loadUserFile(dir.filePath(QStringLiteral("rules.json")));
     for (const char *const bad : {R"({"text":"Ok."})",
                                   R"({"text":"Ok.","priority":11})",
                                   R"({"text":"Ok.","priority":2.5})",
@@ -411,47 +397,10 @@ void TestLogRules::errorCodesTest()
         QCOMPARE(edit.error, QStringLiteral("invalid-rule"));
     }
     QCOMPARE(rules.deleteRule(QStringLiteral("d.none")).error, QStringLiteral("invalid-rule"));
-    QVERIFY(!QFile::exists(dir.filePath(QStringLiteral("rules.json"))));
-
-    // A file that cannot be written: its folder is a file.
-    QFile blocker{dir.filePath(QStringLiteral("blocker"))};
-    QVERIFY(blocker.open(QIODevice::WriteOnly));
-    blocker.close();
-    LogRuleSet stuck;
-    QVERIFY(stuck.loadDefaults(rulesDoc(R"([{"id":"d.ok","text":"Ok.","priority":0}])")));
-    stuck.loadUserFile(dir.filePath(QStringLiteral("blocker/rules.json")));
-    const auto unwritable = stuck.setRule(object(R"({"text":"Ok.","priority":1})"), now);
-    QCOMPARE(unwritable.error, QStringLiteral("unwritable"));
-    QVERIFY(stuck.userRules().empty());
-    QCOMPARE(stuck.deleteRule(QStringLiteral("d.ok")).error, QStringLiteral("unwritable"));
-    QVERIFY(stuck.disabled().isEmpty());
-
-    // A newer file.
-    const QString newer = dir.filePath(QStringLiteral("newer.json"));
-    {
-        QFile file{newer};
-        QVERIFY(file.open(QIODevice::WriteOnly));
-        file.write(R"({"version":2,"rules":[]})");
-    }
-    LogRuleSet future;
-    future.loadUserFile(newer);
-    QCOMPARE(future.setRule(object(R"({"text":"Ok.","priority":1})"), now).error,
-             QStringLiteral("newer-file"));
-    QCOMPARE(future.deleteRule(QStringLiteral("u1")).error, QStringLiteral("newer-file"));
 
     // And the same through the package, with the request's id.
     ImportantLog log{[](const GmcpMessage &) {}};
     log.loadDefaults(rulesDoc("[]"));
-    log.loadUserFile(dir.filePath(QStringLiteral("blocker/log.json")));
-    const auto reply = log.handle(
-        gmcp(R"(MMapper.Log.SetRule {"requestId":"r5","rule":{"text":"Ok.","priority":1}})"), true);
-    QCOMPARE(reply.toClient.size(), size_t{1});
-    const QJsonObject saved = payloadOf(reply.toClient.front());
-    QCOMPARE(reply.toClient.front().getName().toQString(), QStringLiteral("MMapper.Log.RuleSaved"));
-    QCOMPARE(saved["requestId"].toString(), QStringLiteral("r5"));
-    QCOMPARE(saved["ok"].toBool(), false);
-    QCOMPARE(saved["error"].toString(), QStringLiteral("unwritable"));
-    QVERIFY(!reply.rulesChanged);
     const auto invalid
         = log.handle(gmcp(R"(MMapper.Log.SetRule {"requestId":"r6","rule":{"priority":1}})"), true);
     QCOMPARE(payloadOf(invalid.toClient.front())["error"].toString(),
@@ -459,75 +408,35 @@ void TestLogRules::errorCodesTest()
     QCOMPARE(payloadOf(invalid.toClient.front())["requestId"].toString(), QStringLiteral("r6"));
 }
 
-void TestLogRules::saveLoadTest()
+void TestLogRules::userRulesTest()
 {
-    QTemporaryDir dir;
-    const QString path = dir.filePath(QStringLiteral("sub/MMapper-log-rules.json"));
-    const QByteArray defaults = rulesDoc(R"([{"id":"d.ok","text":"Ok.","priority":0}])");
+    // The user's rules live in memory only: what the frontend set is what Log.Rules says.
     LogRuleSet rules;
-    QVERIFY(rules.loadDefaults(defaults));
-    rules.loadUserFile(path);
+    QVERIFY(rules.loadDefaults(rulesDoc(R"([{"id":"d.ok","text":"Ok.","priority":0}])")));
     QVERIFY(
         rules
             .setRule(object(R"({"text":"<N> pats you on the head.","priority":1,"note":"kept"})"),
                      QStringLiteral("2026-10-10T21:04:00Z"))
             .ok);
-    QVERIFY(!QFile::exists(path + QStringLiteral(".bak")));
     QVERIFY(rules
                 .setRule(object(R"({"tags":["comm.social"],"priority":0,"when":{"grouped":true}})"),
                          QStringLiteral("2026-10-10T21:05:00Z"))
                 .ok);
     QVERIFY(rules.deleteRule(QStringLiteral("d.ok")).ok);
-    // The file as it was before the last change is kept.
-    QVERIFY(QFile::exists(path + QStringLiteral(".bak")));
 
-    const QJsonObject file = QJsonDocument::fromJson(readAll(path)).object();
-    QCOMPARE(file["version"].toInt(), 1);
-    QCOMPARE(file["disabled"].toArray().size(), 1);
-    QCOMPARE(file["rules"].toArray().size(), 2);
-    const QJsonObject first = file["rules"].toArray().at(0).toObject();
+    const QJsonObject json = rules.toRulesJson();
+    QVERIFY(!json.contains(QStringLiteral("file")));
+    QCOMPARE(json["disabled"].toArray().size(), 1);
+    QCOMPARE(json["user"].toArray().size(), 2);
+    const QJsonObject first = json["user"].toArray().at(0).toObject();
     QCOMPARE(first["id"].toString(), QStringLiteral("u1"));
     QCOMPARE(first["created"].toString(), QStringLiteral("2026-10-10T21:04:00Z"));
     QCOMPARE(first["note"].toString(), QStringLiteral("kept"));
-
-    LogRuleSet again;
-    QVERIFY(again.loadDefaults(defaults));
-    again.loadUserFile(path);
-    QCOMPARE(again.userRules().size(), size_t{2});
-    QCOMPARE(again.userRules().at(1).id, QStringLiteral("u2"));
-    QCOMPARE(again.disabled(), QStringList{QStringLiteral("d.ok")});
-    QCOMPARE(again.toRulesJson()["user"].toArray(), rules.toRulesJson()["user"].toArray());
-    QCOMPARE(again.classify(lineOf("Kili pats you on the head."), LogContext{}).priority, 1);
-    QCOMPARE(again.classify(lineOf("Ok."), LogContext{}).priority, 2);
+    QCOMPARE(rules.classify(lineOf("Kili pats you on the head."), LogContext{}).priority, 1);
+    QCOMPARE(rules.classify(lineOf("Ok."), LogContext{}).priority, 2);
     // The next rule is named after the highest.
-    QCOMPARE(again.setRule(object(R"({"text":"Ok.","priority":3})"), QStringLiteral("x")).id,
+    QCOMPARE(rules.setRule(object(R"({"text":"Ok.","priority":3})"), QStringLiteral("x")).id,
              QStringLiteral("u3"));
-}
-
-void TestLogRules::newerFileTest()
-{
-    QTemporaryDir dir;
-    const QString path = dir.filePath(QStringLiteral("MMapper-log-rules.json"));
-    const QByteArray future
-        = R"({"version":2,"future":true,"rules":[{"id":"u1","text":"Ok.","priority":5}]})";
-    {
-        QFile file{path};
-        QVERIFY(file.open(QIODevice::WriteOnly));
-        file.write(future);
-    }
-    LogRuleSet rules;
-    QVERIFY(rules.loadDefaults(rulesDoc(R"([{"id":"d.ok","text":"Ok.","priority":0}])")));
-    rules.loadUserFile(path);
-    QVERIFY(rules.newerFile());
-    // Read and used...
-    QCOMPARE(rules.classify(lineOf("Ok."), LogContext{}).priority, 5);
-    QCOMPARE(rules.toRulesJson()["fileVersion"].toInt(), 2);
-    // ...and never written.
-    QCOMPARE(rules.setRule(object(R"({"text":"Hi.","priority":1})"), QStringLiteral("x")).error,
-             QStringLiteral("newer-file"));
-    QCOMPARE(rules.deleteRule(QStringLiteral("d.ok")).error, QStringLiteral("newer-file"));
-    QCOMPARE(readAll(path), future);
-    QVERIFY(!QFile::exists(path + QStringLiteral(".bak")));
 }
 
 void TestLogRules::suggestTest()

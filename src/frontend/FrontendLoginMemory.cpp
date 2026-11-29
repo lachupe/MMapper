@@ -8,28 +8,13 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 
-LoginMemory::LoginMemory(const bool keychainAvailable)
-    : m_keychain{keychainAvailable}
+void LoginMemory::setRequested(const bool remember)
 {
-    if (!m_keychain) {
-        m_unavailable = QString::fromLatin1(NO_KEYCHAIN);
-    }
-}
-
-bool LoginMemory::setRequested(const bool remember)
-{
+    m_requested = remember;
     if (!remember) {
-        m_requested = false;
         m_account.clear();
         m_passPhrase.clear();
-        return true;
     }
-    if (!m_keychain) {
-        m_requested = false;
-        return false;
-    }
-    m_requested = true;
-    return true;
 }
 
 void LoginMemory::noteSent(const LoginPromptKindEnum prompt, const QString &line)
@@ -83,11 +68,6 @@ void LoginMemory::reset()
     m_passPhrase.clear();
 }
 
-void LoginMemory::clearUnavailable()
-{
-    m_unavailable = m_keychain ? QString{} : QString::fromLatin1(NO_KEYCHAIN);
-}
-
 std::optional<bool> parseRememberLogin(const GmcpMessage &msg)
 {
     const auto &optJson = msg.getJson();
@@ -107,10 +87,9 @@ std::optional<bool> parseRememberLogin(const GmcpMessage &msg)
 
 QString rememberedAccountName(const QString &accountName,
                               const bool passwordStored,
-                              const bool rememberLogin,
-                              const bool keychainAvailable)
+                              const bool rememberLogin)
 {
-    if (!keychainAvailable || !rememberLogin || !passwordStored) {
+    if (!rememberLogin || !passwordStored) {
         return QString{};
     }
     return accountName.trimmed();

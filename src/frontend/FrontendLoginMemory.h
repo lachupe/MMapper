@@ -12,25 +12,20 @@
 class GmcpMessage;
 
 /// MMapper.Session.RememberLogin {"remember": true|false}: the driving frontend asks MMapper to
-/// remember the account it is logging in to as MMapper's own auto-login (Preferences > General >
-/// "auto login": config.account.accountName, account.rememberLogin, the pass phrase in the
-/// system keychain through PasswordConfig), so that the next connection logs in by itself
-/// (GMCP Char.Login, Proxy's virt_onTryCharLogin()).
+/// remember the account it is logging in to as MMapper's own auto-login (config.account), so
+/// that the next connection of this run logs in by itself (GMCP Char.Login, Proxy's
+/// virt_onTryCharLogin()). It is kept in memory only: MMapper's core stores nothing, and a new
+/// run remembers no login until the frontend asks again.
 ///
 /// The request carries only the flag. What is remembered is what MMapper itself relayed to MUME
 /// while MUME waited at its own login prompts (LoginLinesTracker): the line sent at the name
 /// prompt is the account, the line sent at the pass phrase prompt after it is the pass phrase.
-/// Both are held here, in memory, until MUME accepts them -- its account menu, or a character in
-/// the game -- and then handed once to the keychain and forgotten. They are dropped when the
-/// frontend withdraws the request, when MUME goes, and when the session is released.
+/// Both are held here until MUME accepts them -- its account menu, or a character in the game
+/// -- and then handed once to the configuration in memory and forgotten. They are dropped when
+/// the frontend withdraws the request, when MUME goes, and when the session is released.
 ///
-/// The pass phrase never leaves this object except through takeAccepted(), whose one caller
-/// gives it to PasswordConfig: it is in no package, no log and no replay cache.
-///
-/// Without QtKeychain (a build with WITH_QTKEYCHAIN=OFF) nothing can be stored safely, and the
-/// request is refused: unavailableReason() says why, and MMapper.Session.State carries it as
-/// `rememberUnavailable`. Nothing is ever written to the plain configuration but the account
-/// name and the two flags.
+/// The pass phrase never leaves this object except through takeAccepted(): it is in no package,
+/// no log and no replay cache.
 class NODISCARD LoginMemory final
 {
 public:
@@ -40,29 +35,16 @@ public:
         QString passPhrase;
     };
 
-    /// MMapper.Session.State's `rememberUnavailable` in a build without a keychain.
-    static constexpr const char *const NO_KEYCHAIN = "no keychain";
-
 private:
-    bool m_keychain = false;
     bool m_requested = false;
     QString m_account;
     QString m_passPhrase;
-    /// Why remembering failed or cannot be done: NO_KEYCHAIN, or the keychain's own error; empty
-    /// while it can.
-    QString m_unavailable;
-
-public:
-    explicit LoginMemory(bool keychainAvailable);
 
 public:
     NODISCARD bool requested() const { return m_requested; }
-    NODISCARD bool keychainAvailable() const { return m_keychain; }
-    NODISCARD const QString &unavailableReason() const { return m_unavailable; }
 
-    /// The frontend's request. Remembering on is refused without a keychain (false returned);
-    /// off is always taken, and drops whatever was held.
-    NODISCARD bool setRequested(bool remember);
+    /// The frontend's request. Off drops whatever was held.
+    void setRequested(bool remember);
 
     /// A line the driving frontend sent while MUME waited at `prompt` (MMapper.Session.State's
     /// `login`). Kept only while remembering was asked for, and only at a login prompt.
@@ -75,10 +57,6 @@ public:
 
     /// MUME went, or the session was released: everything held is dropped, the request too.
     void reset();
-
-    /// The keychain refused or failed: said in the state until remembering works again.
-    void setUnavailable(const QString &reason) { m_unavailable = reason; }
-    void clearUnavailable();
 };
 
 /// The flag of an MMapper.Session.RememberLogin, or nothing when the payload is not an object
@@ -87,8 +65,7 @@ NODISCARD std::optional<bool> parseRememberLogin(const GmcpMessage &msg);
 
 /// MMapper.Session.State's `rememberedAccount`: the account MMapper logs in to by itself, from
 /// its configuration, or an empty string (sent as null) when it remembers none. Never the pass
-/// phrase, which only the keychain holds.
+/// phrase.
 NODISCARD QString rememberedAccountName(const QString &accountName,
                                         bool passwordStored,
-                                        bool rememberLogin,
-                                        bool keychainAvailable);
+                                        bool rememberLogin);

@@ -4,7 +4,6 @@
 #include "FrontendServer.h"
 
 #include "../clock/mumeclock.h"
-#include "../configuration/PasswordConfig.h"
 #include "../configuration/configuration.h"
 #include "../global/ConfigConsts.h"
 #include "../global/TextUtils.h"
@@ -48,42 +47,11 @@ FrontendServer::FrontendServer(GameObserver &observer,
                [this](const QString &line) { m_session.sendLine(line); },
                [this](const GmcpMessage &msg) { publish(msg); }}
     , m_importantLog{[this](const GmcpMessage &msg) { publish(msg); }}
-    , m_loginMemory{!NO_QTKEYCHAIN}
-    , m_passwordConfig{std::make_unique<PasswordConfig>()}
 {
-    // The keychain's answers to a login stored for MMapper.Session.RememberLogin. Its errors are
-    // its own words, never the pass phrase; neither is the pass phrase logged anywhere here.
-    connect(m_passwordConfig.get(), &PasswordConfig::sig_passwordSaved, this, [this]() {
-        if (m_storingAccount.isEmpty()) {
-            return;
-        }
-        auto &account = setConfig().account;
-        account.accountName = m_storingAccount;
-        account.accountPassword = true;
-        account.rememberLogin = true;
-        getConfig().write();
-        log(QString("Remembered the login of account '%1' in the keychain").arg(m_storingAccount));
-        m_storingAccount.clear();
-        m_loginMemory.clearUnavailable();
-        publishSessionState();
-    });
-    connect(m_passwordConfig.get(), &PasswordConfig::sig_error, this, [this](const QString &error) {
-        if (m_storingAccount.isEmpty()) {
-            return;
-        }
-        m_storingAccount.clear();
-        log(QString("Could not remember the login: %1").arg(error));
-        m_loginMemory.setUnavailable(error);
-        publishSessionState();
-    });
-
-    // The prioritised Log: the shipped rules and the user's file beside MMapper's settings.
+    // The prioritised Log: the shipped rules. The user's rules come from the driving frontend
+    // (MMapper.Log.SetRule) and last for this run only.
     m_importantLog.loadDefaults();
-    m_importantLog.loadUserFile(QFileInfo{getSettingsFileName()}.absoluteDir().filePath(
-        QStringLiteral("MMapper-log-rules.json")));
-    log(QString("Log rules: %1 defaults, user file %2")
-            .arg(m_importantLog.rules().defaultCount())
-            .arg(m_importantLog.rules().filePath()));
+    log(QString("Log rules: %1 defaults").arg(m_importantLog.rules().defaultCount()));
     m_observer.sig2_lineFacts.connect(m_lifetime, [this](const LineFacts &facts) {
         m_importantLog.receiveFacts(facts);
     });
@@ -353,9 +321,7 @@ GmcpMessage FrontendServer::sessionStateFor(const Client &client) const
         m_loginPrompt,
         rememberedAccountName(getConfig().account.accountName,
                               getConfig().account.accountPassword,
-                              getConfig().account.rememberLogin,
-                              m_loginMemory.keychainAvailable()),
-        m_loginMemory.unavailableReason());
+                              getConfig().account.rememberLogin));
 }
 
 void FrontendServer::handleInput(Client &client, const GmcpMessage &msg)
@@ -412,19 +378,15 @@ void FrontendServer::handleRememberLogin(Client &client, const GmcpMessage &msg)
                                             "with a boolean 'remember'"));
         return;
     }
-    if (!m_loginMemory.setRequested(*remember)) {
-        sendTo(client,
-               frontend_messages::makeError("remember-unavailable",
-                                            QString("MMapper cannot remember the login: %1")
-                                                .arg(m_loginMemory.unavailableReason())));
-        sendTo(client, sessionStateFor(client));
-        return;
-    }
+    m_loginMemory.setRequested(*remember);
     if (!*remember) {
-        // No more auto-login; the keychain entry Preferences > General manages stays as it is.
-        if (getConfig().account.rememberLogin) {
-            setConfig().account.rememberLogin = false;
-            getConfig().write();
+        // No more auto-login, and the pass phrase held for it is forgotten.
+        auto &account = setConfig().account;
+        if (account.rememberLogin) {
+            account.rememberLogin = false;
+            account.accountPassword = false;
+            account.password.fill(QLatin1Char(' '));
+            account.password.clear();
             log("The frontend turned MMapper's auto-login off");
         }
         publishSessionState();
@@ -437,12 +399,16 @@ void FrontendServer::rememberAccepted()
     if (!accepted.has_value()) {
         return;
     }
-    m_storingAccount = accepted->account;
-    // The keychain's key is the account's name in a web build (PasswordConfig): set it first.
-    setConfig().account.accountName = accepted->account;
-    m_passwordConfig->setPassword(accepted->passPhrase);
+    // Kept in memory for this run only: the core backend writes no settings.
+    auto &account = setConfig().account;
+    account.accountName = accepted->account;
+    account.password = accepted->passPhrase;
+    account.accountPassword = true;
+    account.rememberLogin = true;
     accepted->passPhrase.fill(QLatin1Char(' '));
     accepted->passPhrase.clear();
+    log(QString("Remembered the login of account '%1' for this run").arg(account.accountName));
+    publishSessionState();
 }
 
 void FrontendServer::handleTrade(Client &client, const GmcpMessage &msg)

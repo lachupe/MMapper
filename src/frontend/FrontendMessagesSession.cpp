@@ -171,8 +171,7 @@ GmcpMessage makeSessionState(const bool upstreamConnected,
                              const GameStateEnum game,
                              const QString &viewer,
                              const LoginPrompt &login,
-                             const QString &rememberedAccount,
-                             const QString &rememberUnavailable)
+                             const QString &rememberedAccount)
 {
     QJsonObject obj;
     obj["itemCommands"] = 7;
@@ -210,9 +209,6 @@ GmcpMessage makeSessionState(const bool upstreamConnected,
     // The account MMapper logs in to by itself, never its pass phrase; null for none.
     obj["rememberedAccount"] = rememberedAccount.isEmpty() ? QJsonValue{QJsonValue::Null}
                                                            : QJsonValue{rememberedAccount};
-    if (!rememberUnavailable.isEmpty()) {
-        obj["rememberUnavailable"] = rememberUnavailable;
-    }
     return GmcpMessage{GmcpMessageTypeEnum::MMAPPER_SESSION_STATE, toGmcpJson(obj)};
 }
 

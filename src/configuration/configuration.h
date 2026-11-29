@@ -13,77 +13,44 @@
 
 #include <cstdint>
 
-#include <QSettings>
 #include <QString>
 
-#define SUBGROUP() \
-    friend class Configuration; \
-    void read(const QSettings &conf); \
-    void write(QSettings &conf) const
-
-/// MMapper's settings, read from the same file and with the same keys as MMapper's other builds
-/// (see getSettingsFileName()). Only the settings the core backend uses are here.
+/// MMapper's settings, in memory only: the core backend reads and writes no settings file.
+/// The defaults are MMapper's; main() applies the command line, and the frontend's requests
+/// (MMapper.Session.RememberLogin) fill the account for this run.
 class NODISCARD Configuration final
 {
-public:
-    void read();
-    /// Writes the settings the backend changes while it runs (see writeTo()).
-    void write() const;
-
-    void readFrom(QSettings &conf);
-    void writeTo(QSettings &conf) const;
-
 public:
     struct NODISCARD GeneralSettings final
     {
         CharacterEncodingEnum characterEncoding = CharacterEncodingEnum::LATIN1;
-
-    private:
-        void read(const QSettings &conf);
-        friend class Configuration;
     } general;
 
     struct NODISCARD ConnectionSettings final
     {
-        QString remoteServerName; /// Remote host and port settings
-        uint16_t remotePort = 0u;
-        uint16_t localPort = 0u; /// Port to bind to on local machine
+        QString remoteServerName = "mume.org"; /// Remote host and port settings
+        uint16_t remotePort = 4242u;
+        uint16_t localPort = 4242u; /// Port to bind to on local machine
         bool tlsEncryption = false;
         bool proxyConnectionStatus = false;
         bool proxyListensOnAnyInterface = false;
         /// The frontend protocol endpoint (loopback WebSocket); off by default.
         bool frontendEnabled = false;
-        uint16_t frontendPort = 0u;
-
-    private:
-        void read(const QSettings &conf);
-        friend class Configuration;
+        uint16_t frontendPort = 4243u;
     } connection;
-
-    struct NODISCARD ParserSettings final
-    {
-        char prefixChar = char_consts::C_UNDERSCORE;
-
-    private:
-        SUBGROUP();
-    } parser;
 
     struct NODISCARD AccountSettings final
     {
         QString accountName;
         bool accountPassword = false;
         bool rememberLogin = false;
-
-    private:
-        SUBGROUP();
+        /// The remembered pass phrase, held in memory for this run only.
+        QString password;
     } account;
 
     struct NODISCARD MumeClockSettings final
     {
-        int64_t startEpoch = 0;
-
-    private:
-        SUBGROUP();
+        int64_t startEpoch = 1517443173;
     } mumeClock;
 
 public:
@@ -94,14 +61,9 @@ private:
     friend Configuration &setConfig();
 };
 
-#undef SUBGROUP
-
 /// Must be called before you can call setConfig() or getConfig().
 /// Please don't try to cheat it. Only call this function from main().
 void setEnteredMain();
 /// Returns a reference to the application configuration object.
 NODISCARD Configuration &setConfig();
 NODISCARD const Configuration &getConfig();
-/// The file MMapper's settings are read from and written to: the profile given by
-/// MMAPPER_PROFILE_PATH, or QSettings' own place (on Windows, the registry's path).
-NODISCARD QString getSettingsFileName();

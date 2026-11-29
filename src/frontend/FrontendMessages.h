@@ -129,19 +129,16 @@ NODISCARD GmcpMessage makeTerminalOutput(SendToUserSourceEnum source,
 /// again, `refused` {`reason` "wrong-password", "no-such-name" or "illegal-name", `text` MUME's
 /// words}. It never holds what the player answered.
 ///
-/// `rememberedAccount` is the account MMapper logs in to by itself (its auto-login: the account
-/// name in its configuration, the pass phrase in the system keychain), or null when it remembers
-/// none; never the pass phrase (MMapper.Session.RememberLogin, LoginMemory). `rememberUnavailable`
-/// is there only when remembering cannot be done or failed: "no keychain" in a build without
-/// QtKeychain, or the keychain's own error.
+/// `rememberedAccount` is the account MMapper logs in to by itself (its auto-login, held in
+/// memory for this run), or null when it remembers none; never the pass phrase
+/// (MMapper.Session.RememberLogin, LoginMemory).
 NODISCARD GmcpMessage makeSessionState(bool upstreamConnected,
                                        bool echo,
                                        bool driving,
                                        GameStateEnum game = GameStateEnum::UNKNOWN,
                                        const QString &viewer = QStringLiteral("unknown"),
                                        const LoginPrompt &login = LoginPrompt{},
-                                       const QString &rememberedAccount = QString{},
-                                       const QString &rememberUnavailable = QString{});
+                                       const QString &rememberedAccount = QString{});
 
 /// MMapper.Session.Error — a protocol error reported to one frontend.
 ///
@@ -490,18 +487,17 @@ NODISCARD GmcpMessage makeLogLine(int64_t seq,
                                   const QString &about,
                                   const QString &ruleId);
 
-/// MMapper.Log.Rules -- the rules as they stand: `version`, `file` (the user's rule file),
-/// `user` (the user's rules in full), `disabled` (default rules switched off), `defaults` (how
+/// MMapper.Log.Rules -- the rules as they stand: `version`, `user` (the user's rules in full,
+/// as the driving frontend sent them this run), `disabled` (default rules switched off), `defaults` (how
 /// many default rules there are) and `inactive` ({`id`, `reason`} of rules loaded but never
-/// matched, such as a `when` MMapper does not know: "when.swimming"); `fileVersion` only when
-/// the file is of a newer MMapper and is therefore not written. State: replayed on subscribe
+/// matched, such as a `when` MMapper does not know: "when.swimming"). State: replayed on subscribe
 /// and sent again after every change. The payload is LogRuleSet::toRulesJson().
 NODISCARD GmcpMessage makeLogRules(const QJsonObject &rules);
 
 /// MMapper.Log.RuleSaved -- the answer to MMapper.Log.SetRule or .DeleteRule, to the frontend
 /// that sent it: `requestId` (echoed), `ok`, `id` (the rule's), and `samplePriority` (what the
-/// request's `sample` line ranks now) when it gave one; when not ok, `error` ("invalid-rule",
-/// "unwritable" or "newer-file") and `message`.
+/// request's `sample` line ranks now) when it gave one; when not ok, `error` ("invalid-rule" or
+/// "read-only") and `message`.
 NODISCARD GmcpMessage makeLogRuleSaved(const QString &requestId,
                                        bool ok,
                                        const QString &id,

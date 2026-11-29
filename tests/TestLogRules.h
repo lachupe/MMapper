@@ -22,8 +22,7 @@ private Q_SLOTS:
     static void sunriseTest();
     static void hpDropTest();
     static void errorCodesTest();
-    static void saveLoadTest();
-    static void newerFileTest();
+    static void userRulesTest();
     static void suggestTest();
     static void performanceTest();
     static void shippedDefaultsTest();

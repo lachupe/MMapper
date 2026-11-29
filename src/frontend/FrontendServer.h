@@ -34,7 +34,6 @@ class GameObserver;
 struct GroundState;
 struct ItemBlock;
 class MumeClock;
-class PasswordConfig;
 struct RoomContentsSnapshot;
 class QWebSocket;
 class QWebSocketServer;
@@ -61,7 +60,7 @@ class QWebSocketServer;
 /// sends besides Core.Hello and Core.Supports are MMapper.Input.Command, MMapper.Input.Quiet,
 /// MMapper.Session.RememberLogin and MMapper.Trade.Request and .Cancel, and only the driving
 /// frontend may send them. RememberLogin {"remember": bool} asks MMapper to keep the login it
-/// relays as its own auto-login (LoginMemory; the pass phrase goes only to the keychain). A trade
+/// relays as its own auto-login (LoginMemory; kept in memory for this run only). A trade
 /// request is run by CommandRunner, which holds the conversation with MUME and publishes
 /// MMapper.Trade.Operation; so is a quiet command, one line whose reply goes to the frontend as
 /// MMapper.Input.Reply and not to the terminal. MUME's viewer is claimed while the driving
@@ -86,8 +85,7 @@ class QWebSocketServer;
 /// MMapper.Input.Command without a `text` string), "invalid-trade" (an MMapper.Trade.Request
 /// or .Cancel without an `id` string), "invalid-quiet" (an MMapper.Input.Quiet without one) and
 /// "invalid-filter" (an MMapper.Terminal.Filter that is no object of booleans), "invalid-remember"
-/// (an MMapper.Session.RememberLogin without a boolean `remember`) and "remember-unavailable"
-/// (remembering asked for in a build without a keychain).
+/// (an MMapper.Session.RememberLogin without a boolean `remember`).
 /// Like every package it only reaches a
 /// frontend subscribed to its module, MMapper.Session. Only an oversized frame closes the
 /// connection.
@@ -141,12 +139,8 @@ private:
     /// The login prompt MUME waits at, MMapper.Session.State's `login`; NONE for none.
     LoginPrompt m_loginPrompt;
     /// MMapper.Session.RememberLogin: the login relayed while it was asked for, held until MUME
-    /// accepts it and then handed to the keychain.
+    /// accepts it and then kept in memory as MMapper's auto-login for this run.
     LoginMemory m_loginMemory;
-    /// The keychain MMapper's auto-login reads (Proxy's own reads the same entry).
-    std::unique_ptr<PasswordConfig> m_passwordConfig;
-    /// The account being stored in the keychain, until it says it was.
-    QString m_storingAccount;
 
     /// The last MMapper.Map.Position, replayed to a frontend that subscribes later.
     std::optional<GmcpMessage> m_position;
@@ -250,7 +244,7 @@ private:
     void handleRememberLogin(Client &client, const GmcpMessage &msg);
     /// MMapper.Log.SetRule, .DeleteRule and .Explain.
     void handleLog(Client &client, const GmcpMessage &msg);
-    /// MUME accepted the login: what LoginMemory held goes to the keychain, if it was asked for.
+    /// MUME accepted the login: what LoginMemory held becomes the auto-login, if it was asked for.
     void rememberAccepted();
     /// MMapper.Terminal.Output, to each frontend as its filter has it.
     void publishTerminal(const TerminalOutput &out);
