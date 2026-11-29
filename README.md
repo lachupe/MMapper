@@ -11,6 +11,10 @@ the character, the group, rooms, fights, shops and guilds) as `MMapper.*` packag
 or run beside your usual client connected to the same MMapper. The protocol's spec lives in mume3d:
 `docs/specs/mmapper_frontend_protocol_spec.md`. Everything below is upstream's README.
 
+**Branch `exp/core-backend`** is an experiment: MMapper cut down to a headless backend for mume3d
+(`mmapper-core`: no GUI, no map, no path machine). See [CORE-BACKEND.md](CORE-BACKEND.md) for what changed,
+how to run it, and the protocol fields mume3d has to follow.
+
 [![Discord Chat](https://img.shields.io/discord/1091792379503190086.svg)](https://discord.gg/bztx2wjrR9)
 [![Contributors](https://img.shields.io/github/contributors/MUME/MMapper.svg?style=flat)](https://github.com/MUME/MMapper/graphs/contributors)
 [![Code Coverage](https://codecov.io/gh/MUME/MMapper/branch/master/graph/badge.svg)](https://codecov.io/gh/MUME/MMapper)
