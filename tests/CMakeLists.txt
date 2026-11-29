@@ -551,7 +551,7 @@ if(TRUE)
       COMPILE_FLAGS "${WARNING_FLAGS}"
     )
     target_compile_definitions(TestLogRules PRIVATE
-        MMAPPER_LOG_RULES_JSON="${CMAKE_SOURCE_DIR}/src/resources/log/rules.json")
+        MMAPPER_LOG_RULES_JSON="${PROJECT_SOURCE_DIR}/src/resources/log/rules.json")
     add_test(NAME TestLogRules COMMAND TestLogRules)
 
     # Trade operations: the steps, the pager answers and the viewer, against a scripted MUME;

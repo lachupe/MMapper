@@ -158,7 +158,7 @@ if(EXISTS "${PROJECT_SOURCE_DIR}/.git")
         # Get the current working branch
         execute_process(
           COMMAND ${GIT_EXECUTABLE} rev-parse --abbrev-ref HEAD
-          WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+          WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
           OUTPUT_VARIABLE GIT_BRANCH
           OUTPUT_STRIP_TRAILING_WHITESPACE
         )
@@ -166,7 +166,7 @@ if(EXISTS "${PROJECT_SOURCE_DIR}/.git")
         # Describe the most recent tag, number of commits since, and abbreviated commit hash
         execute_process(
           COMMAND ${GIT_EXECUTABLE} describe --tags --always --long --exclude beta
-          WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+          WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
           OUTPUT_VARIABLE GIT_TAG_COMMIT_HASH
           OUTPUT_STRIP_TRAILING_WHITESPACE
         )
@@ -174,7 +174,7 @@ if(EXISTS "${PROJECT_SOURCE_DIR}/.git")
         # Detect if this checkout is a tag and extract its name if so
         execute_process(
           COMMAND ${GIT_EXECUTABLE} name-rev --name-only --tags --no-undefined HEAD --exclude beta
-          WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+          WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
           OUTPUT_VARIABLE GIT_TAG_NAME
           OUTPUT_STRIP_TRAILING_WHITESPACE
           ERROR_QUIET
@@ -183,7 +183,7 @@ if(EXISTS "${PROJECT_SOURCE_DIR}/.git")
         # Detect commit date
         execute_process(
           COMMAND ${GIT_EXECUTABLE} log -1 --format=%cd --date=format:%Y-%m-%d
-          WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+          WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
           OUTPUT_VARIABLE MMAPPER_BUILD_DATE
           OUTPUT_STRIP_TRAILING_WHITESPACE
         )
