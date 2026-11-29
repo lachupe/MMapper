@@ -435,15 +435,31 @@ void Proxy::allocMudTelnet()
 
         void virt_onRelayGmcpFromMudToUser(const GmcpMessage &msg) final
         {
-            if (msg.isMumeClientView() || msg.isMumeClientEdit() || msg.isMumeClientCancelEdit()
-                || msg.isMumeClientError() || msg.isMumeClientWrite() || msg.isMumeClientXml()) {
-                // this is a private message between MUME and mmapper.
-                qWarning() << "MUME.Client message was almost sent to the user.";
-                return;
-            }
+            const bool isMumeClient = msg.isMumeClientView() || msg.isMumeClientEdit()
+                                      || msg.isMumeClientCancelEdit() || msg.isMumeClientError()
+                                      || msg.isMumeClientWrite() || msg.isMumeClientXml();
 
-            // forwarded (to user)
-            getUserTelnet().onGmcpToUser(msg);
+            if (!isMumeClient) {
+                // forwarded (to user)
+                getUserTelnet().onGmcpToUser(msg);
+            } else if (msg.isMumeClientView() || msg.isMumeClientEdit()) {
+                // Upstream hands these to MainWindow's RemoteEdit; the core has none, so they go
+                // to the MpiFilter (the viewer claim, the cancelled edit) as before.
+                if (const auto doc = msg.getJsonDocument()) {
+                    if (const auto obj = doc->getObject()) {
+                        const QString title = obj->getString("title").value_or(
+                            msg.isMumeClientView() ? "View text..." : "Edit text...");
+                        const QString text = obj->getString("text").value_or("");
+                        if (msg.isMumeClientView()) {
+                            getProxy().getMpiFilterFromMud().receiveMpiView(title, text);
+                        } else if (const auto id = obj->getInt("id")) {
+                            getProxy().getMpiFilterFromMud().receiveMpiEdit(RemoteSessionId{*id},
+                                                                            title,
+                                                                            text);
+                        }
+                    }
+                }
+            }
 
             getMudParser().slot_parseGmcpInput(msg);
             getGameObserver().observeSentToUserGmcp(msg);
@@ -470,16 +486,6 @@ void Proxy::allocMudTelnet()
             }
         }
 
-        void virt_onMumeClientView(const QString &title, const QString &body) final
-        {
-            getProxy().getMpiFilterFromMud().receiveMpiView(title, body);
-        }
-        void virt_onMumeClientEdit(const RemoteSessionId id,
-                                   const QString &title,
-                                   const QString &body) final
-        {
-            getProxy().getMpiFilterFromMud().receiveMpiEdit(id, title, body);
-        }
         void virt_onMumeClientError(const QString &errmsg) final
         {
             qInfo() << errmsg;
@@ -795,9 +801,9 @@ void Proxy::mudTerminatedConnection()
     m_serverState = ServerStateEnum::Disconnected;
 
     getUserTelnet().onRelayEchoMode(true);
-    getGameObserver().observeDisconnected();
 
     log("Mud terminated connection ...");
+    getGameObserver().observeDisconnected();
 
     sendNewlineToUser();
     sendStatusToUser("MUME closed the connection.");
