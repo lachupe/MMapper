@@ -626,3 +626,9 @@ set_target_properties(
   COMPILE_FLAGS "${WARNING_FLAGS}"
 )
 add_test(NAME TestMumeCore COMMAND TestMumeCore)
+
+# mumesync (FEAT.414): plain C++, no Qt; its own in-memory maps and generated walks.
+add_executable(TestMumeSync TestMumeSync.cpp)
+target_link_libraries(TestMumeSync PRIVATE mumesync)
+set_target_properties(TestMumeSync PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+add_test(NAME TestMumeSync COMMAND TestMumeSync)
