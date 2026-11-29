@@ -4,7 +4,7 @@ What in this branch (`exp/core-backend`) comes from upstream MMapper unchanged, 
 what is ours alone. Kept for later use: splitting the core into an "upstream, copied as-is" layer and our own layer,
 refreshing from upstream by copying whole files, or leaving upstream behind.
 
-- Compared with the upstream commit this branch is based on: `965ea6f9` (the merge base with `origin/master`, which is
+- Compared with the upstream commit this branch is based on: `7cc85eec` (the merge base with `origin/master`, which is
   `7cc85eec` now). Only `src/` C++ (`.cpp`, `.h`, `.inc`); tests, CMake and resources are not counted.
 - **as-is**: identical to upstream at that commit. **changed**: an upstream file that differs; the number is lines added
   plus removed, so a mostly-deleted file counts high. **ours**: no such file upstream (the fork's frontend and line
@@ -16,9 +16,9 @@ refreshing from upstream by copying whole files, or leaving upstream behind.
 
 | Kind | Files | Lines |
 |---|---|---|
-| as-is | 109 | 16,072 |
-| changed | 41 | 11,951 |
-| ours | 104 | 25,829 |
+| as-is | 109 | 16,088 |
+| changed | 39 | 11,799 |
+| ours | 106 | 25,962 |
 
 ## By directory
 
@@ -29,12 +29,12 @@ refreshing from upstream by copying whole files, or leaving upstream behind.
 | `src/configuration` | 0 / 0 | 2 / 111 | 0 / 0 |
 | `src/core` | 0 / 0 | 0 / 0 | 4 / 457 |
 | `src/frontend` | 0 / 0 | 0 / 0 | 34 / 7,636 |
-| `src/global` | 75 / 11,538 | 9 / 3,975 | 2 / 315 |
-| `src/map` | 8 / 1,129 | 4 / 495 | 0 / 0 |
-| `src/mpi` | 0 / 0 | 2 / 133 | 1 / 33 |
+| `src/global` | 75 / 11,554 | 9 / 3,975 | 2 / 315 |
+| `src/map` | 8 / 1,129 | 4 / 535 | 0 / 0 |
+| `src/mpi` | 0 / 0 | 0 / 0 | 3 / 166 |
 | `src/observer` | 0 / 0 | 2 / 495 | 0 / 0 |
 | `src/parser` | 8 / 437 | 7 / 2,168 | 54 / 16,897 |
-| `src/proxy` | 16 / 2,556 | 12 / 3,598 | 3 / 152 |
+| `src/proxy` | 16 / 2,556 | 12 / 3,539 | 3 / 152 |
 | `src/standalone` | 0 / 0 | 0 / 0 | 6 / 339 |
 
 ## Reading it
@@ -104,8 +104,8 @@ refreshing from upstream by copying whole files, or leaving upstream behind.
 | `src/global/TaggedInt.h` | 102 |  |
 | `src/global/TaggedString.cpp` | 40 |  |
 | `src/global/TaggedString.h` | 213 |  |
-| `src/global/TextUtils.cpp` | 257 | yes |
-| `src/global/TextUtils.h` | 95 | yes |
+| `src/global/TextUtils.cpp` | 269 |  |
+| `src/global/TextUtils.h` | 99 |  |
 | `src/global/Version.h` | 9 |  |
 | `src/global/View.h` | 75 |  |
 | `src/global/WeakHandle.cpp` | 100 |  |
@@ -166,53 +166,51 @@ refreshing from upstream by copying whole files, or leaving upstream behind.
 | `src/proxy/telnetfilter.cpp` | 279 |  |
 | `src/proxy/telnetfilter.h` | 50 |  |
 
-### changed (41 files)
+### changed (39 files)
 
 | File | Lines | Changed lines | Upstream moved on |
 |---|---|---|---|
-| `src/parser/AbstractParser-Commands.cpp` | 101 | 1388 | yes |
-| `src/configuration/configuration.cpp` | 42 | 1181 | yes |
-| `src/parser/abstractparser.cpp` | 136 | 1093 | yes |
+| `src/parser/AbstractParser-Commands.cpp` | 101 | 1488 |  |
+| `src/configuration/configuration.cpp` | 42 | 1181 |  |
+| `src/parser/abstractparser.cpp` | 136 | 1069 |  |
 | `src/parser/mumexmlparser.cpp` | 1115 | 807 |  |
-| `src/configuration/configuration.h` | 69 | 465 | yes |
-| `src/proxy/proxy.cpp` | 944 | 375 | yes |
+| `src/configuration/configuration.h` | 69 | 467 |  |
+| `src/proxy/proxy.cpp` | 950 | 449 |  |
 | `src/main.cpp` | 263 | 359 |  |
 | `src/global/AnsiTextUtils.cpp` | 2332 | 355 |  |
-| `src/parser/abstractparser.h` | 193 | 320 | yes |
-| `src/observer/gameobserver.h` | 337 | 299 | yes |
+| `src/parser/abstractparser.h` | 193 | 324 |  |
+| `src/observer/gameobserver.h` | 337 | 297 |  |
 | `src/map/mmapper2room.cpp` | 167 | 296 |  |
 | `src/map/mmapper2room.h` | 83 | 260 |  |
 | `src/parser/mumexmlparser-gmcp.cpp` | 331 | 152 |  |
 | `src/proxy/GmcpMessage.h` | 249 | 130 |  |
 | `src/parser/mumexmlparser.h` | 172 | 113 |  |
 | `src/global/thread_utils.h` | 22 | 102 |  |
-| `src/observer/gameobserver.cpp` | 158 | 94 | yes |
-| `src/proxy/connectionlistener.cpp` | 75 | 93 | yes |
-| `src/proxy/connectionlistener.h` | 73 | 76 | yes |
-| `src/proxy/proxy.h` | 267 | 76 | yes |
+| `src/proxy/connectionlistener.cpp` | 75 | 97 |  |
+| `src/observer/gameobserver.cpp` | 158 | 89 |  |
+| `src/proxy/proxy.h` | 267 | 86 |  |
+| `src/proxy/connectionlistener.h` | 73 | 79 |  |
 | `src/global/Color.cpp` | 239 | 48 |  |
 | `src/global/ConfigConsts.h` | 29 | 36 |  |
 | `src/proxy/mumesocket.h` | 191 | 34 |  |
 | `src/global/AnsiTextUtils.h` | 1121 | 32 |  |
 | `src/parser/AbstractParser-Actions.cpp` | 120 | 29 |  |
-| `src/proxy/MudTelnet.cpp` | 674 | 28 | yes |
+| `src/proxy/MudTelnet.cpp` | 622 | 28 |  |
 | `src/proxy/GmcpModule.h` | 131 | 25 |  |
-| `src/map/ExitDirection.cpp` | 182 | 20 | yes |
+| `src/map/ExitDirection.cpp` | 207 | 20 |  |
 | `src/proxy/UserTelnet.cpp` | 275 | 17 |  |
 | `src/global/thread_utils.cpp` | 75 | 12 |  |
 | `src/global/Color.h` | 122 | 11 |  |
-| `src/mpi/mpifilter.h` | 71 | 8 | yes |
-| `src/global/ConfigEnums.h` | 10 | 7 | yes |
-| `src/mpi/mpifilter.cpp` | 62 | 7 | yes |
-| `src/map/ExitDirection.h` | 63 | 5 | yes |
+| `src/global/ConfigEnums.h` | 10 | 9 |  |
+| `src/map/ExitDirection.h` | 78 | 5 |  |
 | `src/proxy/VirtualSocket.cpp` | 98 | 5 |  |
 | `src/clock/mumeclock.h` | 172 | 3 |  |
 | `src/clock/mumeclock.cpp` | 541 | 2 |  |
 | `src/global/View.cpp` | 25 | 2 |  |
-| `src/proxy/MudTelnet.h` | 103 | 2 | yes |
 | `src/proxy/mumesocket.cpp` | 518 | 2 |  |
+| `src/proxy/MudTelnet.h` | 90 | 1 |  |
 
-### ours (104 files)
+### ours (106 files)
 
 | File | Lines |
 |---|---|
@@ -257,6 +255,8 @@ refreshing from upstream by copying whole files, or leaving upstream behind.
 | `src/global/CoreTimer.cpp` | 235 |
 | `src/global/CoreTimer.h` | 80 |
 | `src/mpi/RemoteSessionId.h` | 33 |
+| `src/mpi/mpifilter.cpp` | 62 |
+| `src/mpi/mpifilter.h` | 71 |
 | `src/parser/AccountLines.cpp` | 465 |
 | `src/parser/AccountLines.h` | 225 |
 | `src/parser/CharAffects.cpp` | 389 |
