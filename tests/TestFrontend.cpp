@@ -3,11 +3,11 @@
 
 #include "TestFrontend.h"
 
+#include "../external/mume3d-libs/mumeproto/tests/TestHost.h"
 #include "../src/frontend/FrontendHostRoom.h"
-#include "../src/frontend/FrontendLoginMemory.h"
+#include "../src/frontend/FrontendLogRulesFile.h"
 #include "../src/frontend/FrontendMapIdentity.h"
 #include "../src/frontend/FrontendRenderPause.h"
-#include "../src/frontend/ImportantLog.h"
 #include "../src/global/HideQDebug.h"
 #include "../src/global/progresscounter.h"
 #include "../src/map/Change.h"
@@ -27,6 +27,7 @@
 #include "mumeproto/FrontendSubscriptions.h"
 #include "mumeproto/GmcpMessage.h"
 #include "mumeproto/GmcpModule.h"
+#include "mumeproto/ImportantLog.h"
 #include "mumeproto/gameobserver.h"
 #include "mumetext/AccountLines.h"
 #include "mumetext/CharAffects.h"
@@ -2034,15 +2035,11 @@ void TestFrontend::charWoundsTest()
     QVERIFY(line("You really wish that your wounds wouldn't BLEED so much!", 1060));
     QCOMPARE(bleeding()->since, std::optional<int64_t>{1000});
     QCOMPARE(bleeding()->refreshed, std::optional<int64_t>{1060});
-    QCOMPARE(tracker.bleedingEndsAt(),
-             std::optional<int64_t>{1060 + CharAffectsTracker::BLEED_QUIET_SECONDS});
-    // Quiet for less than BLEED_QUIET_SECONDS: still on; for that long: off.
-    QVERIFY(!tracker.tick(1060 + CharAffectsTracker::BLEED_QUIET_SECONDS - 1));
+    // Never ended by time here (FEAT.423 decision 5): the game decides from `refreshed`.
+    QVERIFY(!line("A crow caws.", 9000));
     QVERIFY(bleeding().has_value());
-    QVERIFY(tracker.tick(1060 + CharAffectsTracker::BLEED_QUIET_SECONDS));
-    QVERIFY(!bleeding().has_value());
-    QVERIFY(!tracker.bleedingEndsAt().has_value());
-    QVERIFY(!tracker.tick(5000));
+    QCOMPARE(bleeding()->refreshed, std::optional<int64_t>{1060});
+    tracker.reset();
 
     // A wound line with no wound known from `stat` makes up no wound.
     QVERIFY(!line("Your wound is now poorly bound.", 1200));
@@ -2318,171 +2315,6 @@ void TestFrontend::charFollowersTest()
     QVERIFY(!replay().isEmpty());
     cache.clear();
     QVERIFY(replay().isEmpty());
-}
-
-void TestFrontend::rememberLoginTest()
-{
-    // MMapper.Session.RememberLogin: a login driven through what FrontendServer does with it --
-    // MUME's lines through the login tracker (the `login` of the state), the frontend's answers
-    // noted at the prompt MUME waits at (handleInput), the account menu accepting it -- with every
-    // package the server would publish for it kept, and its replay cache filled as the server
-    // fills it. The pass phrase reaches the keychain's hand-over (takeAccepted) and nothing else.
-    const QString phrase = QStringLiteral("s3cret phrase");
-    const QString wrong = QStringLiteral("wr0ng-phrase");
-    frontend_messages::MapIdentity arda;
-    arda.name = QStringLiteral("arda.mm2");
-    arda.rooms = 31000;
-
-    LoginLinesTracker tracker;
-    LoginPrompt prompt;
-    LoginMemory memory{true};
-    FrontendReplayCache cache;
-    std::vector<GmcpMessage> published;
-    QString remembered; // what the configuration says once the keychain has stored it
-    std::optional<LoginMemory::Credentials> stored;
-
-    const auto state = [&]() {
-        const GmcpMessage msg
-            = frontend_messages::makeSessionState(true,
-                                                  arda,
-                                                  prompt.kind != LoginPromptKindEnum::PASSWORD,
-                                                  true,
-                                                  GameStateEnum::MENU,
-                                                  QStringLiteral("unknown"),
-                                                  prompt,
-                                                  remembered,
-                                                  memory.unavailableReason());
-        published.push_back(msg);
-        return msg;
-    };
-    const auto mud = [&](const QString &line, const bool goAhead) {
-        published.push_back(
-            frontend_messages::makeTerminalOutput(SendToUserSourceEnum::FromMud, line, goAhead));
-        if (const auto seen = tracker.receiveLine(line)) {
-            prompt = *seen;
-            std::ignore = state();
-        }
-    };
-    const auto accepted = [&]() {
-        // FrontendServer::rememberAccepted(): the credentials go to the keychain, and once it
-        // has stored them the configuration names the account.
-        stored = memory.takeAccepted();
-        if (stored.has_value()) {
-            remembered = rememberedAccountName(stored->account, true, true, true);
-        }
-    };
-
-    // The request carries only the flag.
-    QCOMPARE(parseRememberLogin(parse(R"(MMapper.Session.RememberLogin {"remember":true})")),
-             std::optional<bool>{true});
-    QCOMPARE(parseRememberLogin(parse(R"(MMapper.Session.RememberLogin {"remember":false})")),
-             std::optional<bool>{false});
-    QVERIFY(!parseRememberLogin(parse(R"(MMapper.Session.RememberLogin {"remember":"yes"})")));
-    QVERIFY(!parseRememberLogin(parse("MMapper.Session.RememberLogin")));
-    QCOMPARE(parse(R"(MMapper.Session.RememberLogin {"remember":true})").getType(),
-             GmcpMessageTypeEnum::MMAPPER_SESSION_REMEMBER_LOGIN);
-
-    // Before anything is remembered the state says so: null, not absent.
-    const QJsonObject before = payloadOf(state());
-    QVERIFY(before.contains(QStringLiteral("rememberedAccount")));
-    QVERIFY(before["rememberedAccount"].isNull());
-    QVERIFY(!before.contains(QStringLiteral("rememberUnavailable")));
-
-    // A login without the request: nothing is held.
-    mud(QStringLiteral("By what name do you wish to be known? "), true);
-    memory.noteSent(prompt.kind, QStringLiteral("dmitry"));
-    mud(QStringLiteral("Account pass phrase: "), true);
-    memory.noteSent(prompt.kind, phrase);
-    accepted();
-    QVERIFY(!stored.has_value());
-
-    // With it: the name at the name prompt, a refused pass phrase, then the right one.
-    tracker.reset();
-    QVERIFY(memory.setRequested(true));
-    mud(QStringLiteral("By what name do you wish to be known? "), true);
-    QCOMPARE(prompt.kind, LoginPromptKindEnum::NAME);
-    memory.noteSent(prompt.kind, QStringLiteral("dmitry"));
-    mud(QStringLiteral("Account pass phrase: "), true);
-    QCOMPARE(prompt.kind, LoginPromptKindEnum::PASSWORD);
-    memory.noteSent(prompt.kind, wrong + QStringLiteral("\r\n"));
-    mud(QStringLiteral("Wrong password."), false);
-    mud(QStringLiteral("Account pass phrase: "), true);
-    QCOMPARE(prompt.refusedReason, QStringLiteral("wrong-password"));
-    memory.noteSent(prompt.kind, phrase);
-    // MUME's account menu: accepted.
-    mud(QStringLiteral("Welcome to the land of Middle-earth."), false);
-    AccountMenu menu;
-    menu.commands.push_back(AccountMenuCommand{QStringLiteral("play"),
-                                               QStringLiteral("Play <name>"),
-                                               QStringLiteral("Enter the game.")});
-    const GmcpMessage menuMsg = frontend_messages::makeAccountMenu(menu);
-    published.push_back(menuMsg);
-    accepted();
-    QVERIFY(stored.has_value());
-    QCOMPARE(stored->account, QStringLiteral("dmitry"));
-    QCOMPARE(stored->passPhrase, phrase);
-    // Taken once: a second menu stores nothing more.
-    accepted();
-    QVERIFY(!stored.has_value());
-    const QJsonObject after = payloadOf(state());
-    QCOMPARE(after["rememberedAccount"].toString(), QStringLiteral("dmitry"));
-
-    // Nothing published, and nothing the replay cache keeps, carries either pass phrase.
-    for (const GmcpMessage &msg : published) {
-        cache.remember(msg);
-    }
-    QVERIFY(published.size() > 6);
-    for (const GmcpMessage &msg : published) {
-        QVERIFY2(!msg.toRawBytes().contains(phrase.toUtf8()), msg.toRawBytes().constData());
-        QVERIFY2(!msg.toRawBytes().contains(wrong.toUtf8()), msg.toRawBytes().constData());
-    }
-    QVERIFY(!cache.messages().empty());
-    for (const auto &[type, msg] : cache.messages()) {
-        QVERIFY(!msg.toRawBytes().contains(phrase.toUtf8()));
-        QVERIFY(!msg.toRawBytes().contains(wrong.toUtf8()));
-    }
-
-    // Lines sent outside a login prompt, or after the request was withdrawn, are not held.
-    QVERIFY(memory.setRequested(true));
-    memory.noteSent(LoginPromptKindEnum::NONE, QStringLiteral("say hello"));
-    memory.noteSent(LoginPromptKindEnum::NAME, QStringLiteral("other"));
-    QVERIFY(memory.setRequested(false));
-    memory.noteSent(LoginPromptKindEnum::PASSWORD, phrase);
-    QVERIFY(!memory.takeAccepted().has_value());
-    // MUME going drops what was held.
-    QVERIFY(memory.setRequested(true));
-    memory.noteSent(LoginPromptKindEnum::NAME, QStringLiteral("other"));
-    memory.noteSent(LoginPromptKindEnum::PASSWORD, phrase);
-    memory.reset();
-    QVERIFY(!memory.takeAccepted().has_value());
-
-    // Without a keychain the request is refused, and the state says why; a configuration that
-    // says auto-login is on remembers nothing there either.
-    LoginMemory bare{false};
-    QVERIFY(!bare.setRequested(true));
-    QVERIFY(!bare.requested());
-    bare.noteSent(LoginPromptKindEnum::NAME, QStringLiteral("dmitry"));
-    bare.noteSent(LoginPromptKindEnum::PASSWORD, phrase);
-    QVERIFY(!bare.takeAccepted().has_value());
-    QCOMPARE(bare.unavailableReason(), QString::fromLatin1(LoginMemory::NO_KEYCHAIN));
-    QVERIFY(rememberedAccountName(QStringLiteral("dmitry"), true, true, false).isEmpty());
-    QVERIFY(rememberedAccountName(QStringLiteral("dmitry"), false, true, true).isEmpty());
-    QVERIFY(rememberedAccountName(QStringLiteral("dmitry"), true, false, true).isEmpty());
-    const QJsonObject refused = payloadOf(
-        frontend_messages::makeSessionState(true,
-                                            arda,
-                                            true,
-                                            true,
-                                            GameStateEnum::MENU,
-                                            QStringLiteral("unknown"),
-                                            LoginPrompt{},
-                                            rememberedAccountName(QStringLiteral("dmitry"),
-                                                                  true,
-                                                                  true,
-                                                                  bare.keychainAvailable()),
-                                            bare.unavailableReason()));
-    QVERIFY(refused["rememberedAccount"].isNull());
-    QCOMPARE(refused["rememberUnavailable"].toString(), QStringLiteral("no keychain"));
 }
 
 void TestFrontend::accountTest()
@@ -3522,9 +3354,10 @@ NODISCARD LineFacts factsOf(const QString &plain, const std::initializer_list<Li
 void TestFrontend::logLineTest()
 {
     // MMapper.Log.Line: only to MMapper.Log's subscribers, never at priority 0, one package per
-    // line, in order, with the window closed at the prompt.
+    // line, in order, each as soon as it is ranked (no batching window, FEAT.423 decision 5).
     LogClients clients;
-    ImportantLog log{[&clients](const GmcpMessage &msg) { clients.publish(msg); }};
+    TestHost host;
+    ImportantLog log{[&clients](const GmcpMessage &msg) { clients.publish(msg); }, host};
     log.loadDefaults(logDefaults());
     log.receiveGmcp(parse(
         R"(Group.Set [{"id":1,"name":"Ugluk","type":"you"},{"id":2,"name":"Kili","type":"player"}])"));
@@ -3540,7 +3373,6 @@ void TestFrontend::logLineTest()
     fromKili.names = QStringList{QStringLiteral("Kili")};
     log.receiveFacts(fromKili);
     log.receiveFacts(factsOf(QStringLiteral("o HP:Fine>"), {LineTagEnum::PROMPT}));
-    QVERIFY(clients.toLog.empty()); // held until the window closes
     log.receivePrompt();
 
     QVERIFY(clients.toSession.empty());
@@ -3566,12 +3398,48 @@ void TestFrontend::logLineTest()
         QVERIFY(payloadOf(msg)["priority"].toInt() > 0);
     }
 
-    // The pager closes the window as well.
+    // The pager's own line is ranked like any other.
     log.receiveFacts(factsOf(QStringLiteral("A crow flies by."), {}));
+    QCOMPARE(clients.toLog.size(), size_t{4});
     log.receiveFacts(
         factsOf(QStringLiteral("*** Return: continue (50%) ***"), {LineTagEnum::PAGER}));
     QCOMPARE(clients.toLog.size(), size_t{5});
     QCOMPARE(payloadOf(clients.toLog.back())["priority"].toInt(), 2);
+}
+
+void TestFrontend::logRulesFileTest()
+{
+    // The GUI keeps the user's Log rules in a file beside its settings (FrontendServer's
+    // saveUserRules()): written whole, the file as it was kept once as `.bak`, its folder made.
+    QTemporaryDir dir;
+    const QString path = dir.filePath(QStringLiteral("sub/MMapper-log-rules.json"));
+    const mumeproto::HostUserRules none = frontend_log_rules_file::load(path);
+    QVERIFY(none.json.isEmpty());
+    QVERIFY(none.unreadable.isEmpty());
+    QCOMPARE(none.file, std::optional<QString>{path});
+
+    QString error;
+    const QJsonObject first{{"version", 1}, {"rules", QJsonArray{}}};
+    QVERIFY(frontend_log_rules_file::save(path, first, &error));
+    QVERIFY(!QFile::exists(path + QStringLiteral(".bak")));
+    const QJsonObject second{{"version", 1}, {"disabled", QJsonArray{"d.ok"}}};
+    QVERIFY(frontend_log_rules_file::save(path, second, &error));
+    QVERIFY(QFile::exists(path + QStringLiteral(".bak")));
+    const mumeproto::HostUserRules kept = frontend_log_rules_file::load(path);
+    QCOMPARE(QJsonDocument::fromJson(kept.json).object(), second);
+
+    // A folder that is a file: not written, and why.
+    QFile blocker{dir.filePath(QStringLiteral("blocker"))};
+    QVERIFY(blocker.open(QIODevice::WriteOnly));
+    blocker.close();
+    QVERIFY(!frontend_log_rules_file::save(dir.filePath(QStringLiteral("blocker/rules.json")),
+                                           first,
+                                           &error));
+    QVERIFY(!error.isEmpty());
+    // A folder where the file should be: cannot be read.
+    QVERIFY(QDir{}.mkpath(dir.filePath(QStringLiteral("folder.json"))));
+    QVERIFY(!frontend_log_rules_file::load(dir.filePath(QStringLiteral("folder.json")))
+                 .unreadable.isEmpty());
 }
 
 void TestFrontend::logRulesTest()
@@ -3579,9 +3447,11 @@ void TestFrontend::logRulesTest()
     QTemporaryDir dir;
     const QString path = dir.filePath(QStringLiteral("MMapper-log-rules.json"));
     LogClients clients;
-    ImportantLog log{[&clients](const GmcpMessage &msg) { clients.publish(msg); }};
+    TestHost host;
+    host.rules.file = path;
+    ImportantLog log{[&clients](const GmcpMessage &msg) { clients.publish(msg); }, host};
     log.loadDefaults(logDefaults());
-    log.loadUserFile(path);
+    log.loadUserRules();
 
     // Session.State says the Log is there.
     QCOMPARE(payloadOf(frontend_messages::makeSessionState(true, {}, true, true))["log"].toInt(), 1);
@@ -3610,7 +3480,7 @@ void TestFrontend::logRulesTest()
     QCOMPARE(payloadOf(observing.toClient.at(0))["ok"].toBool(), false);
     QCOMPARE(payloadOf(observing.toClient.at(0))["error"].toString(), QStringLiteral("read-only"));
     QCOMPARE(payloadOf(observing.toClient.at(1))["code"].toString(), QStringLiteral("read-only"));
-    QVERIFY(!QFile::exists(path));
+    QCOMPARE(host.rulesSaved, 0);
     QCOMPARE(payloadOf(log.handle(parse(R"(MMapper.Log.DeleteRule {"requestId":"r9","id":"d.ok"})"),
                                   false)
                            .toClient.at(0))["error"]
@@ -3628,7 +3498,8 @@ void TestFrontend::logRulesTest()
     QCOMPARE(saved["ok"].toBool(), true);
     QCOMPARE(saved["id"].toString(), QStringLiteral("u1"));
     QCOMPARE(saved["samplePriority"].toInt(), 1);
-    QVERIFY(QFile::exists(path));
+    // Kept where the host keeps them (this build's file: logRulesFileTest).
+    QCOMPARE(host.rulesSaved, 1);
     clients.publish(log.rulesMessage());
     const QJsonObject after = payloadOf(clients.toLog.back());
     QCOMPARE(after["user"].toArray().size(), 1);
@@ -3663,7 +3534,8 @@ void TestFrontend::logRulesTest()
 
 void TestFrontend::logExplainTest()
 {
-    ImportantLog log{[](const GmcpMessage &) {}};
+    TestHost host;
+    ImportantLog log{[](const GmcpMessage &) {}, host};
     log.loadDefaults(logDefaults());
     log.receiveGmcp(parse(R"(Room.Chars.Set [{"id":7,"name":"Bob the Baker"}])"));
     LineFacts pat = factsOf(QStringLiteral("Kili pats you on the head."), {});

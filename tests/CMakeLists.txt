@@ -170,17 +170,13 @@ add_test(NAME TestProxy COMMAND TestProxy)
 # Frontend protocol
 if(WITH_FRONTEND)
     set(frontend_SRCS
-        ../src/frontend/FrontendLoginMemory.cpp
-        ../src/frontend/FrontendLoginMemory.h
+        ../src/frontend/FrontendLogRulesFile.cpp
+        ../src/frontend/FrontendLogRulesFile.h
         ../src/frontend/FrontendMapIdentity.cpp
         ../src/frontend/FrontendMapIdentity.h
         ../src/frontend/FrontendHostRoom.cpp
         ../src/frontend/FrontendHostRoom.h
         ../src/frontend/FrontendRenderPause.h
-        ../src/frontend/ImportantLog.cpp
-        ../src/frontend/ImportantLog.h
-        ../src/frontend/LogRules.cpp
-        ../src/frontend/LogRules.h
         ../src/proxy/GmcpUtils.cpp
         ../src/proxy/GmcpUtils.h
         )
@@ -217,35 +213,8 @@ if(WITH_FRONTEND)
                  COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../tools/protocol_vocab.py --check)
     endif()
 
-    # The prioritised Log: its rules, its situation, and the tags the parser's readers give
-    set(TestLogRules_SRCS
-        TestLogRules.cpp
-        TestLogRules.h
-        )
-    add_executable(TestLogRules ${TestLogRules_SRCS} ${frontend_SRCS})
-    add_dependencies(TestLogRules mm_test mm_global mm_map)
-    target_link_libraries(TestLogRules
-            mm_parser_lines
-            mm_map
-            mm_test
-            mm_global
-            Qt6::Gui
-            Qt6::Network
-            Qt6::Test
-            Qt6::Widgets
-            coverage_config)
-    set_target_properties(
-      TestLogRules PROPERTIES
-      CXX_STANDARD 20
-      CXX_STANDARD_REQUIRED ON
-      CXX_EXTENSIONS OFF
-      COMPILE_FLAGS "${WARNING_FLAGS}"
-    )
-    target_compile_definitions(TestLogRules PRIVATE
-        MMAPPER_LOG_RULES_JSON="${CMAKE_SOURCE_DIR}/src/resources/log/rules.json")
-    add_test(NAME TestLogRules COMMAND TestLogRules)
-
-    # TestCommandRunner and TestTradeMessages are mumeproto's (mumeproto/tests).
+    # TestCommandRunner, TestTradeMessages, TestLogRules and TestLoginMemory are mumeproto's
+    # (mumeproto/tests).
 endif()
 
 # MapScroller is a plain, rendering-independent QObject (see

@@ -5,10 +5,8 @@
 #include "../global/Signal2.h"
 #include "../global/macros.h"
 #include "../map/roomid.h"
-#include "FrontendLoginMemory.h"
 #include "FrontendMapIdentity.h"
 #include "FrontendSession.h"
-#include "ImportantLog.h"
 #include "mumeproto/CommandRunner.h"
 #include "mumeproto/FrontendMessages.h"
 #include "mumeproto/FrontendPublishers.h"
@@ -16,6 +14,8 @@
 #include "mumeproto/FrontendSubscriptions.h"
 #include "mumeproto/GmcpMessage.h"
 #include "mumeproto/Host.h"
+#include "mumeproto/ImportantLog.h"
+#include "mumeproto/LoginMemory.h"
 #include "mumeproto/mumemoment.h"
 #include "mumetext/LoginLines.h"
 
@@ -144,7 +144,9 @@ private:
     /// The keychain MMapper's auto-login reads (Proxy's own reads the same entry).
     std::unique_ptr<PasswordConfig> m_passwordConfig;
     /// The account being stored in the keychain, until it says it was.
-    QString m_storingAccount;
+    mumeproto::HostAccount m_storingAccount;
+    /// Where the user's Log rules are kept: MMapper-log-rules.json beside the settings file.
+    QString m_logRulesPath;
 
     /// The loaded map as MMapper.Session.State names it, and when it may next announce a change.
     FrontendMapIdentity m_mapIdentity;
@@ -205,6 +207,15 @@ public:
     /// mumeproto::FrontendHost: the current room of MMapper's map, and the map loaded.
     NODISCARD std::optional<mumeproto::HostRoom> currentRoom() const final;
     NODISCARD std::optional<mumeproto::MapIdentity> mapIdentity() const final;
+    /// mumeproto::FrontendHost: the auto-login of Preferences > General, the pass phrase in the
+    /// system keychain (PasswordConfig), which a build without QtKeychain does not have.
+    NODISCARD mumeproto::HostAccount account() const final;
+    NODISCARD bool keychainAvailable() const final;
+    void saveAccount(const mumeproto::HostAccount &account, std::optional<QString> passPhrase) final;
+    /// mumeproto::FrontendHost: the user's Log rules in MMapper-log-rules.json beside the
+    /// settings file (FrontendLogRulesFile).
+    NODISCARD mumeproto::HostUserRules loadUserRules() final;
+    NODISCARD bool saveUserRules(const QJsonObject &json, QString *error) final;
 
 signals:
     void sig_log(const QString &mod, const QString &msg);
@@ -246,7 +257,8 @@ private:
     void handleRememberLogin(Client &client, const GmcpMessage &msg);
     /// MMapper.Log.SetRule, .DeleteRule and .Explain.
     void handleLog(Client &client, const GmcpMessage &msg);
-    /// MUME accepted the login: what LoginMemory held goes to the keychain, if it was asked for.
+    /// MUME accepted the login: what LoginMemory held goes to the keychain (saveAccount()), if it
+    /// was asked for.
     void rememberAccepted() final;
     /// MMapper.Terminal.Output, to each frontend as its filter has it.
     void publishTerminal(const TerminalOutput &out) final;

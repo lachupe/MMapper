@@ -659,8 +659,8 @@ if(WITH_FRONTEND)
     list(APPEND mmapper_SRCS
         frontend/FrontendHostRoom.cpp
         frontend/FrontendHostRoom.h
-        frontend/FrontendLoginMemory.cpp
-        frontend/FrontendLoginMemory.h
+        frontend/FrontendLogRulesFile.cpp
+        frontend/FrontendLogRulesFile.h
         frontend/FrontendMapIdentity.cpp
         frontend/FrontendMapIdentity.h
         frontend/FrontendRenderPause.h
@@ -668,10 +668,6 @@ if(WITH_FRONTEND)
         frontend/FrontendServer.h
         frontend/FrontendSession.cpp
         frontend/FrontendSession.h
-        frontend/ImportantLog.cpp
-        frontend/ImportantLog.h
-        frontend/LogRules.cpp
-        frontend/LogRules.h
     )
 endif()
 

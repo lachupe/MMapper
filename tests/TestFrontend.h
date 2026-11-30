@@ -65,7 +65,6 @@ private Q_SLOTS:
     static void mapPositionRidableTest();
     static void charSkillsReplayTest();
     static void accountTest();
-    static void rememberLoginTest();
     static void itemObservationMetadataTest();
     static void replayChangedFieldsTest();
     static void replaySetChangesTest();
@@ -73,6 +72,7 @@ private Q_SLOTS:
     static void mumeMessageCoverageTest();
     static void logLineTest();
     static void logRulesTest();
+    static void logRulesFileTest();
     static void logExplainTest();
     static void replayPolicyCoverageTest();
     static void replayOrderTest();

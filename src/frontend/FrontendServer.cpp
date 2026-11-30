@@ -12,6 +12,7 @@
 #include "../mapdata/mapdata.h"
 #include "../proxy/connectionlistener.h"
 #include "FrontendHostRoom.h"
+#include "FrontendLogRulesFile.h"
 #include "mumeproto/FrontendMessages.h"
 #include "mumeproto/TradeMessages.h"
 #include "mumeproto/gameobserver.h"
@@ -61,59 +62,51 @@ FrontendServer::FrontendServer(GameObserver &observer,
                [this](const GmcpMessage &msg) { publish(msg); },
                {},
                mumeproto::hostTimerFactory<QTimer>()}
-    , m_importantLog{[this](const GmcpMessage &msg) { publish(msg); }}
-    , m_publishers{observer, *this, *this, m_replay, mumeproto::hostTimerFactory<QTimer>()}
-    , m_loginMemory{!NO_QTKEYCHAIN}
+    , m_importantLog{[this](const GmcpMessage &msg) { publish(msg); }, *this}
+    , m_publishers{observer, *this, *this, m_replay}
+    , m_loginMemory{*this}
     , m_passwordConfig{std::make_unique<PasswordConfig>()}
+    , m_logRulesPath{QFileInfo{getSettingsFileName()}.absoluteDir().filePath(
+          QStringLiteral("MMapper-log-rules.json"))}
 {
     // The keychain's answers to a login stored for MMapper.Session.RememberLogin. Its errors are
     // its own words, never the pass phrase; neither is the pass phrase logged anywhere here.
     connect(m_passwordConfig.get(), &PasswordConfig::sig_passwordSaved, this, [this]() {
-        if (m_storingAccount.isEmpty()) {
+        if (m_storingAccount.name.isEmpty()) {
             return;
         }
         auto &account = setConfig().account;
-        account.accountName = m_storingAccount;
-        account.accountPassword = true;
-        account.rememberLogin = true;
+        account.accountName = m_storingAccount.name;
+        account.accountPassword = m_storingAccount.passwordStored;
+        account.rememberLogin = m_storingAccount.rememberLogin;
         getConfig().write();
-        log(QString("Remembered the login of account '%1' in the keychain").arg(m_storingAccount));
-        m_storingAccount.clear();
-        m_loginMemory.clearUnavailable();
+        log(QString("Remembered the login of account '%1' in the keychain")
+                .arg(m_storingAccount.name));
+        m_storingAccount = mumeproto::HostAccount{};
+        m_loginMemory.stored();
         publishSessionState();
     });
     connect(m_passwordConfig.get(), &PasswordConfig::sig_error, this, [this](const QString &error) {
-        if (m_storingAccount.isEmpty()) {
+        if (m_storingAccount.name.isEmpty()) {
             return;
         }
-        m_storingAccount.clear();
+        m_storingAccount = mumeproto::HostAccount{};
         log(QString("Could not remember the login: %1").arg(error));
-        m_loginMemory.setUnavailable(error);
+        m_loginMemory.failed(error);
         publishSessionState();
     });
 
     // The prioritised Log: the shipped rules and the user's file beside MMapper's settings.
-    m_importantLog.setOutdoors([this]() {
-        // The game's own flag, as mapped: outdoors unless the room is no-sundeath.
-        if (const auto optId = m_mapData.getCurrentRoomId()) {
-            if (const auto room = m_mapData.findRoomHandle(*optId)) {
-                return room.getSundeathType() != RoomSundeathEnum::NO_SUNDEATH;
-            }
-        }
-        return true;
-    });
+    // Whether the room is outdoors is the game's to decide (it has the map, FEAT.423 decision 4).
     m_importantLog.loadDefaults();
-    m_importantLog.loadUserFile(QFileInfo{getSettingsFileName()}.absoluteDir().filePath(
-        QStringLiteral("MMapper-log-rules.json")));
+    m_importantLog.loadUserRules();
     log(QString("Log rules: %1 defaults, user file %2")
             .arg(m_importantLog.rules().defaultCount())
-            .arg(m_importantLog.rules().filePath()));
+            .arg(m_logRulesPath));
     m_observer.sig2_lineFacts.connect(m_lifetime, [this](const LineFacts &facts) {
         m_importantLog.receiveFacts(facts);
     });
     m_observer.sig2_realPrompt.connect(m_lifetime, [this]() { m_importantLog.receivePrompt(); });
-    m_observer.sig2_pager.connect(m_lifetime,
-                                  [this](const PagerLine &) { m_importantLog.receivePager(); });
 
     // The viewer setting is in MMapper.Session.State.
     m_runner.setViewerChanged([this]() { publishSessionState(); });
@@ -359,19 +352,15 @@ void FrontendServer::releaseSession()
 
 GmcpMessage FrontendServer::sessionStateFor(const Client &client) const
 {
-    return frontend_messages::makeSessionState(
-        m_publishers.upstreamConnected(),
-        mapIdentity(),
-        m_publishers.echo(),
-        m_driver != nullptr && m_driver == client.socket,
-        m_observer.getGameState(),
-        m_runner.viewerState(),
-        m_publishers.loginPrompt(),
-        rememberedAccountName(getConfig().account.accountName,
-                              getConfig().account.accountPassword,
-                              getConfig().account.rememberLogin,
-                              m_loginMemory.keychainAvailable()),
-        m_loginMemory.unavailableReason());
+    return frontend_messages::makeSessionState(m_publishers.upstreamConnected(),
+                                               mapIdentity(),
+                                               m_publishers.echo(),
+                                               m_driver != nullptr && m_driver == client.socket,
+                                               m_observer.getGameState(),
+                                               m_runner.viewerState(),
+                                               m_publishers.loginPrompt(),
+                                               m_loginMemory.rememberedAccount(),
+                                               m_loginMemory.unavailableReason());
 }
 
 void FrontendServer::handleInput(Client &client, const GmcpMessage &msg)
@@ -437,28 +426,61 @@ void FrontendServer::handleRememberLogin(Client &client, const GmcpMessage &msg)
         return;
     }
     if (!*remember) {
-        // No more auto-login; the keychain entry Preferences > General manages stays as it is.
-        if (getConfig().account.rememberLogin) {
-            setConfig().account.rememberLogin = false;
-            getConfig().write();
-            log("The frontend turned MMapper's auto-login off");
-        }
+        // LoginMemory turned the auto-login off (saveAccount()).
         publishSessionState();
     }
 }
 
 void FrontendServer::rememberAccepted()
 {
-    std::optional<LoginMemory::Credentials> accepted = m_loginMemory.takeAccepted();
-    if (!accepted.has_value()) {
+    std::ignore = m_loginMemory.rememberAccepted();
+}
+
+mumeproto::HostAccount FrontendServer::account() const
+{
+    const auto &account = getConfig().account;
+    return mumeproto::HostAccount{account.accountName,
+                                  account.accountPassword,
+                                  account.rememberLogin};
+}
+
+bool FrontendServer::keychainAvailable() const
+{
+    return !NO_QTKEYCHAIN;
+}
+
+void FrontendServer::saveAccount(const mumeproto::HostAccount &kept,
+                                 std::optional<QString> passPhrase)
+{
+    if (!passPhrase.has_value()) {
+        // No more auto-login; the keychain entry Preferences > General manages stays as it is.
+        auto &account = setConfig().account;
+        account.accountName = kept.name;
+        account.rememberLogin = kept.rememberLogin;
+        getConfig().write();
+        if (!kept.rememberLogin) {
+            log("The frontend turned MMapper's auto-login off");
+        }
         return;
     }
-    m_storingAccount = accepted->account;
-    // The keychain's key is the account's name in a web build (PasswordConfig): set it first.
-    setConfig().account.accountName = accepted->account;
-    m_passwordConfig->setPassword(accepted->passPhrase);
-    accepted->passPhrase.fill(QLatin1Char(' '));
-    accepted->passPhrase.clear();
+    // The keychain answers later (sig_passwordSaved, sig_error); the configuration names the
+    // account once it has stored the pass phrase. The keychain's key is the account's name in a
+    // web build (PasswordConfig): set it first.
+    m_storingAccount = kept;
+    setConfig().account.accountName = kept.name;
+    m_passwordConfig->setPassword(*passPhrase);
+    passPhrase->fill(QLatin1Char(' '));
+    passPhrase->clear();
+}
+
+mumeproto::HostUserRules FrontendServer::loadUserRules()
+{
+    return frontend_log_rules_file::load(m_logRulesPath);
+}
+
+bool FrontendServer::saveUserRules(const QJsonObject &json, QString *const error)
+{
+    return frontend_log_rules_file::save(m_logRulesPath, json, error);
 }
 
 void FrontendServer::handleTrade(Client &client, const GmcpMessage &msg)
