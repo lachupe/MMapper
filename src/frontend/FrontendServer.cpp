@@ -12,7 +12,7 @@
 #include "../mapdata/mapdata.h"
 #include "../proxy/connectionlistener.h"
 #include "FrontendMessages.h"
-#include "TradeMessages.h"
+#include "mumeproto/TradeMessages.h"
 #include "mumeproto/gameobserver.h"
 #include "mumeproto/mumeclock.h"
 
@@ -58,7 +58,9 @@ FrontendServer::FrontendServer(GameObserver &observer,
     , m_listener{listener}
     , m_runner{observer,
                [this](const QString &line) { m_session.sendLine(line); },
-               [this](const GmcpMessage &msg) { publish(msg); }}
+               [this](const GmcpMessage &msg) { publish(msg); },
+               {},
+               mumeproto::hostTimerFactory<QTimer>()}
     , m_importantLog{[this](const GmcpMessage &msg) { publish(msg); }}
     , m_loginMemory{!NO_QTKEYCHAIN}
     , m_passwordConfig{std::make_unique<PasswordConfig>()}
@@ -114,13 +116,6 @@ FrontendServer::FrontendServer(GameObserver &observer,
 
     // The viewer setting is in MMapper.Session.State.
     m_runner.setViewerChanged([this]() { publishSessionState(); });
-    m_runnerTimer.setInterval(250);
-    connect(&m_runnerTimer, &QTimer::timeout, this, [this]() {
-        m_runner.expire();
-        if (!m_runner.busy()) {
-            m_runnerTimer.stop();
-        }
-    });
 
     // Whatever map MainWindow has by now counts as loaded; a map loaded later calls onMapLoaded().
     m_mapIdentity.loaded(m_mapData.getCurrentMap(), m_mapData.getFileName());
@@ -515,9 +510,6 @@ void FrontendServer::handleTrade(Client &client, const GmcpMessage &msg)
     }
 
     m_runner.request(payload, tradeContext());
-    if (m_runner.busy() && !m_runnerTimer.isActive()) {
-        m_runnerTimer.start();
-    }
 }
 
 CommandRunner::Context FrontendServer::tradeContext() const
@@ -561,9 +553,6 @@ void FrontendServer::handleQuiet(Client &client, const GmcpMessage &msg)
 
     // The text itself is not logged here, as no input is.
     m_runner.requestQuiet(payload, tradeContext());
-    if (m_runner.busy() && !m_runnerTimer.isActive()) {
-        m_runnerTimer.start();
-    }
 }
 
 void FrontendServer::handleLog(Client &client, const GmcpMessage &msg)
