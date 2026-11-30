@@ -2,11 +2,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 The MMapper Authors
 
-#include "../clock/mumemoment.h"
 #include "../global/Signal2.h"
 #include "../global/macros.h"
 #include "../map/roomid.h"
-#include "../proxy/GmcpMessage.h"
 #include "CommandRunner.h"
 #include "FrontendLoginMemory.h"
 #include "FrontendMapIdentity.h"
@@ -15,6 +13,8 @@
 #include "FrontendSession.h"
 #include "FrontendSubscriptions.h"
 #include "ImportantLog.h"
+#include "mumeproto/GmcpMessage.h"
+#include "mumeproto/mumemoment.h"
 #include "mumetext/CharAffects.h"
 #include "mumetext/CharNeeds.h"
 #include "mumetext/LoginLines.h"

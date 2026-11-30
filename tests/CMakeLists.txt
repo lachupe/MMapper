@@ -53,12 +53,8 @@ add_library(mm_test STATIC
     ../src/configuration/configuration.h
     ../src/configuration/GroupConfig.cpp
     ../src/configuration/GroupConfig.h
-    ../src/observer/gameobserver.cpp
-    ../src/observer/gameobserver.h
     ../src/parser/ObserverAdapters.cpp
     ../src/parser/ObserverAdapters.h
-    ../src/proxy/GmcpMessage.cpp
-    ../src/proxy/GmcpMessage.h
 )
 set_target_properties(mm_test PROPERTIES
     CXX_STANDARD 20
@@ -67,6 +63,7 @@ set_target_properties(mm_test PROPERTIES
     COMPILE_FLAGS "${WARNING_FLAGS}"
 )
 target_link_libraries(mm_test
+    mumeproto
     mm_global
     mumetext
     Qt6::Core
@@ -82,10 +79,6 @@ target_link_libraries(mm_parser_lines INTERFACE mumetext)
 set(clock_SRCS
     ../src/clock/ClockStrings.cpp
     ../src/clock/ClockStrings.h
-    ../src/clock/mumeclock.cpp
-    ../src/clock/mumeclock.h
-    ../src/clock/mumemoment.cpp
-    ../src/clock/mumemoment.h
     )
 set(TestClock_SRCS testclock.cpp)
 add_executable(TestClock ${TestClock_SRCS} ${clock_SRCS})
@@ -209,8 +202,7 @@ if(WITH_FRONTEND)
         ../src/proxy/GmcpUtils.h
         )
     set(TestFrontend_SRCS TestFrontend.cpp)
-    # The clock is there for MMapper.Time.State, which FrontendMessages builds from a MumeMoment.
-    add_executable(TestFrontend ${TestFrontend_SRCS} ${frontend_SRCS} ${clock_SRCS})
+    add_executable(TestFrontend ${TestFrontend_SRCS} ${frontend_SRCS})
     add_dependencies(TestFrontend mm_test mm_global mm_map)
     target_link_libraries(TestFrontend
             mm_parser_lines
@@ -246,7 +238,7 @@ if(WITH_FRONTEND)
         TestLogRules.cpp
         TestLogRules.h
         )
-    add_executable(TestLogRules ${TestLogRules_SRCS} ${frontend_SRCS} ${clock_SRCS})
+    add_executable(TestLogRules ${TestLogRules_SRCS} ${frontend_SRCS})
     add_dependencies(TestLogRules mm_test mm_global mm_map)
     target_link_libraries(TestLogRules
             mm_parser_lines
@@ -581,7 +573,7 @@ set(room_mob
 set(RoomMob roompanel/TestRoomMob.cpp)
 add_executable(TestRoomMob ${room_mob} ${RoomMob})
 add_dependencies(TestRoomMob mm_global)
-target_link_libraries(TestRoomMob mm_global Qt6::Test Qt6::Gui Qt6::Widgets coverage_config)
+target_link_libraries(TestRoomMob mumeproto mm_global Qt6::Test Qt6::Gui Qt6::Widgets coverage_config)
 set_target_properties(
         TestRoomMob PROPERTIES
         CXX_STANDARD 20
@@ -602,7 +594,7 @@ set(room_mobs
 set(RoomMobs roompanel/TestRoomMobs.cpp)
 add_executable(TestRoomMobs ${room_mobs} ${RoomMobs})
 add_dependencies(TestRoomMobs mm_global)
-target_link_libraries(TestRoomMobs mm_global Qt6::Test Qt6::Gui Qt6::Widgets coverage_config)
+target_link_libraries(TestRoomMobs mumeproto mm_global Qt6::Test Qt6::Gui Qt6::Widgets coverage_config)
 set_target_properties(
         TestRoomMobs PROPERTIES
         CXX_STANDARD 20
@@ -683,8 +675,6 @@ set(TestClient_SRCS
     ../src/mpi/MumeEditOptions.h
     ../src/mpi/MumeEditOptionsJson.cpp
     ../src/mpi/MumeEditOptionsJson.h
-    ../src/proxy/GmcpMessage.cpp
-    ../src/proxy/GmcpMessage.h
     ../src/mpi/RemoteEditDocumentOps.cpp
     ../src/mpi/RemoteEditDocumentOps.h
 )

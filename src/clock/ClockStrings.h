@@ -4,7 +4,7 @@
 
 #include "../global/macros.h"
 #include "../map/PromptFlags.h"
-#include "mumemoment.h"
+#include "mumeproto/mumemoment.h"
 
 #include <QString>
 

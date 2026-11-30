@@ -5,9 +5,9 @@
 
 #include "../src/frontend/ImportantLog.h"
 #include "../src/frontend/LogRules.h"
-#include "../src/observer/gameobserver.h"
-#include "../src/proxy/GmcpMessage.h"
 #include "TradeReaders.h"
+#include "mumeproto/GmcpMessage.h"
+#include "mumeproto/gameobserver.h"
 #include "mumetext/CharLines.h"
 #include "mumetext/ChunkFrame.h"
 #include "mumetext/CombatLines.h"

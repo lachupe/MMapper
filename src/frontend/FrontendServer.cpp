@@ -3,7 +3,6 @@
 
 #include "FrontendServer.h"
 
-#include "../clock/mumeclock.h"
 #include "../configuration/PasswordConfig.h"
 #include "../configuration/configuration.h"
 #include "../global/ConfigConsts.h"
@@ -11,10 +10,11 @@
 #include "../global/utils.h"
 #include "../map/RoomHandle.h"
 #include "../mapdata/mapdata.h"
-#include "../observer/gameobserver.h"
 #include "../proxy/connectionlistener.h"
 #include "FrontendMessages.h"
 #include "TradeMessages.h"
+#include "mumeproto/gameobserver.h"
+#include "mumeproto/mumeclock.h"
 
 #include <algorithm>
 #include <chrono>

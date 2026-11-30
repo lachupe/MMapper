@@ -10,12 +10,12 @@
 #include "../global/WeakHandle.h"
 #include "../global/io.h"
 #include "../group/GroupManagerApi.h"
-#include "../observer/gameobserver.h"
-#include "../parser/SendToUserSourceEnum.h"
-#include "GmcpMessage.h"
 #include "ProxyHost.h"
 #include "ProxyParserApi.h"
 #include "TaggedBytes.h"
+#include "mumeproto/GmcpMessage.h"
+#include "mumeproto/SendToUserSourceEnum.h"
+#include "mumeproto/gameobserver.h"
 
 #include <memory>
 #include <sstream>

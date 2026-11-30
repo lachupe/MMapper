@@ -6,8 +6,8 @@
 
 #include "../configuration/configuration.h"
 #include "ClockStrings.h"
-#include "mumeclock.h"
-#include "mumemoment.h"
+#include "mumeproto/mumeclock.h"
+#include "mumeproto/mumemoment.h"
 
 #include <cassert>
 

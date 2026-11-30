@@ -30,7 +30,7 @@
 #include "Action.h"
 #include "CommandQueue.h"
 #include "DoorAction.h"
-#include "SendToUserSourceEnum.h"
+#include "mumeproto/SendToUserSourceEnum.h"
 
 #include <functional>
 #include <map>

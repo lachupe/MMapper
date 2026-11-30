@@ -13,9 +13,9 @@
 #include "../mpi/remoteeditsession.h"
 #include "../parser/CommandQueue.h"
 #include "../parser/DoorAction.h"
-#include "../proxy/GmcpMessage.h"
 #include "../proxy/telnetfilter.h"
 #include "./proxy/TaggedBytes.h"
+#include "mumeproto/GmcpMessage.h"
 
 #include <type_traits>
 

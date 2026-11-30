@@ -2,17 +2,17 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 The MMapper Authors
 
-#include "../clock/mumemoment.h"
 #include "../global/ChangeMonitor.h"
 #include "../global/ConfigEnums.h"
 #include "../global/RuleOf5.h"
 #include "../map/PromptFlags.h"
 #include "../map/coordinate.h"
-#include "../observer/gameobserver.h"
 #include "./legacy/Legacy.h"
 #include "./legacy/WeatherMeshes.h"
 #include "OpenGL.h"
 #include "OpenGLTypes.h"
+#include "mumeproto/gameobserver.h"
+#include "mumeproto/mumemoment.h"
 
 #include <chrono>
 #include <memory>

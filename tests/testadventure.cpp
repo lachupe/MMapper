@@ -10,7 +10,7 @@
 #include "../src/global/HideQDebug.h"
 #include "../src/global/View.h"
 #include "../src/global/tests.h"
-#include "../src/observer/gameobserver.h"
+#include "mumeproto/gameobserver.h"
 
 #include <QtTest/QtTest>
 

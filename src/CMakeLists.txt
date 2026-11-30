@@ -50,12 +50,8 @@ set(mmapper_SRCS
     client/stackedinputwidget.h
     clock/ClockStrings.cpp
     clock/ClockStrings.h
-    clock/mumeclock.cpp
-    clock/mumeclock.h
     clock/mumeclockwidget.cpp
     clock/mumeclockwidget.h
-    clock/mumemoment.cpp
-    clock/mumemoment.h
     configuration/GroupConfig.cpp
     configuration/GroupConfig.h
     configuration/NamedConfig.h
@@ -454,8 +450,6 @@ set(mmapper_SRCS
     mpi/gotowidget.h
     mpi/findreplacewidget.cpp
     mpi/findreplacewidget.h
-    observer/gameobserver.cpp
-    observer/gameobserver.h
     opengl/Font.cpp
     opengl/Font.h
     opengl/OpenGLProber.cpp
@@ -526,7 +520,6 @@ set(mmapper_SRCS
     parser/LineFlags.h
     parser/ObserverAdapters.cpp
     parser/ObserverAdapters.h
-    parser/SendToUserSourceEnum.h
     parser/abstractparser.cpp
     parser/abstractparser.h
     parser/mumexmlparser-gmcp.cpp
@@ -586,8 +579,6 @@ set(mmapper_SRCS
     proxy/AbstractSocket.h
     proxy/AbstractTelnet.cpp
     proxy/AbstractTelnet.h
-    proxy/GmcpMessage.cpp
-    proxy/GmcpMessage.h
     proxy/GmcpModule.cpp
     proxy/GmcpModule.h
     proxy/GmcpUtils.cpp
@@ -861,6 +852,7 @@ endif()
 set(mm_libs mm_map mm_global)
 
 target_link_libraries(mmapper PUBLIC
+    mumeproto
     Qt6::Core
     Qt6::Widgets
     Qt6::Network

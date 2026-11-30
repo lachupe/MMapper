@@ -4,9 +4,9 @@
 // Author: Nils Schimmelmann <nschimme@gmail.com> (Jahara)
 
 #include "../global/Signal2.h"
-#include "../observer/gameobserver.h"
-#include "mumeclock.h"
-#include "mumemoment.h"
+#include "mumeproto/gameobserver.h"
+#include "mumeproto/mumeclock.h"
+#include "mumeproto/mumemoment.h"
 #include "ui_mumeclockwidget.h"
 
 #include <QString>

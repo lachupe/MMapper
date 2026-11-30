@@ -5,8 +5,8 @@
 
 #include "../global/macros.h"
 #include "../global/utils.h"
-#include "../proxy/GmcpMessage.h"
 #include "RemoteEditDraftStore.h"
+#include "mumeproto/GmcpMessage.h"
 #include "remoteeditsession.h"
 
 #include <climits>

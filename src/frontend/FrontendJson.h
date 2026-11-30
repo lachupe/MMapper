@@ -8,7 +8,7 @@
 #include "../global/TextUtils.h"
 #include "../global/macros.h"
 #include "../map/RoomHandle.h"
-#include "../proxy/GmcpMessage.h"
+#include "mumeproto/GmcpMessage.h"
 
 #include <cstdint>
 #include <optional>

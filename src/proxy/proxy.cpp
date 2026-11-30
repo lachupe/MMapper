@@ -7,7 +7,6 @@
 #include "proxy.h"
 
 #include "../client/HotkeyManager.h"
-#include "../clock/mumeclock.h"
 #include "../configuration/PasswordConfig.h"
 #include "../configuration/configuration.h"
 #include "../display/mapcanvas.h"
@@ -20,7 +19,6 @@
 #include "../group/mmapper2group.h"
 #include "../map/parseevent.h"
 #include "../mpi/remoteedit.h"
-#include "../observer/gameobserver.h"
 #include "../parser/abstractparser.h"
 #include "../parser/mumexmlparser.h"
 #include "../pathmachine/mmapper2pathmachine.h"
@@ -30,6 +28,8 @@
 #include "PromptNewlines.h"
 #include "UserTelnet.h"
 #include "connectionlistener.h"
+#include "mumeproto/gameobserver.h"
+#include "mumeproto/mumeclock.h"
 #include "mumesocket.h"
 #include "telnetfilter.h"
 

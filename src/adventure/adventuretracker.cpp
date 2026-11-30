@@ -6,7 +6,7 @@
 
 #include "../global/JsonObj.h"
 #include "../global/RAII.h"
-#include "../proxy/GmcpMessage.h"
+#include "mumeproto/GmcpMessage.h"
 
 #include <memory>
 #include <optional>

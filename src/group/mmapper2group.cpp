@@ -11,9 +11,9 @@
 #include "../global/JsonArray.h"
 #include "../global/JsonObj.h"
 #include "../global/thread_utils.h"
-#include "../proxy/GmcpMessage.h"
 #include "CGroupChar.h"
 #include "mmapper2character.h"
+#include "mumeproto/GmcpMessage.h"
 
 #include <memory>
 

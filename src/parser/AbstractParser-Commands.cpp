@@ -21,7 +21,6 @@
 #include "../map/infomark.h"
 #include "../mapdata/mapdata.h"
 #include "../mpi/RemoteEditApi.h"
-#include "../observer/gameobserver.h"
 #include "../syntax/Sublist.h"
 #include "../syntax/SyntaxArgs.h"
 #include "../syntax/TreeParser.h"
@@ -32,6 +31,7 @@
 #include "AbstractParser-Utils.h"
 #include "DoorAction.h"
 #include "abstractparser.h"
+#include "mumeproto/gameobserver.h"
 
 #include <algorithm>
 #include <functional>

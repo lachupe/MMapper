@@ -4,9 +4,9 @@
 // Author: Mike Repass <mike.repass@gmail.com> (Taryn)
 
 #include "../global/Signal2.h"
-#include "../observer/gameobserver.h"
 #include "adventuresession.h"
 #include "lineparsers.h"
+#include "mumeproto/gameobserver.h"
 
 #include <memory>
 

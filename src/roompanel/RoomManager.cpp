@@ -7,8 +7,8 @@
 #include "../global/Consts.h"
 #include "../global/StringView.h"
 #include "../global/float_cast.h"
-#include "../proxy/GmcpMessage.h"
 #include "RoomMobs.h"
+#include "mumeproto/GmcpMessage.h"
 
 #include <memory>
 #include <string>

@@ -9,8 +9,8 @@
 #include "../map/RawRoom.h"
 #include "../map/parseevent.h"
 #include "../mapdata/mapdata.h"
-#include "../proxy/GmcpMessage.h"
 #include "abstractparser.h"
+#include "mumeproto/GmcpMessage.h"
 #include "mumexmlparser.h"
 
 #include <optional>

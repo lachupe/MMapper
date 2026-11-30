@@ -5,9 +5,9 @@
 
 #include "../src/global/Charset.h"
 #include "../src/global/tests.h"
-#include "../src/proxy/GmcpMessage.h"
 #include "../src/roompanel/RoomManager.h"
 #include "../src/roompanel/RoomModel.h"
+#include "mumeproto/GmcpMessage.h"
 
 #include <QColor>
 #include <QtTest>

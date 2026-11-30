@@ -539,11 +539,15 @@ if(NOT WITH_UPDATER)
     add_definitions(/DMMAPPER_NO_UPDATER)
 endif()
 
-# mume3d-libs (git submodule): MUME's line readers, mumetext, shared with mume3d's own core. Only
-# mumetext is used here; its tests run in mume3d-libs itself. Added after the compile definitions
-# above (_GLIBCXX_DEBUG in Debug), so that it is built with the same standard library as MMapper.
+# mume3d-libs (git submodule): MUME's line readers (mumetext) and the frontend protocol's shared
+# part (mumeproto: the game observer, the MUME clock, GmcpMessage), shared with mume3d's own core.
+# Its tests run in mume3d-libs itself. Added after the compile definitions above (_GLIBCXX_DEBUG
+# in Debug), so that it is built with the same standard library as MMapper. mumeproto is built on
+# MMapper's own foundation (src/global, src/map: mm_global, mm_map).
 set(MUME3D_LIBS_CORE OFF)
 set(MUME3D_LIBS_TESTS OFF)
+set(MUMEPROTO_HOST_DIR ${CMAKE_CURRENT_SOURCE_DIR}/src)
+set(MUMEPROTO_HOST_LIBS mm_global mm_map)
 add_subdirectory(external/mume3d-libs EXCLUDE_FROM_ALL)
 
 add_subdirectory(src)

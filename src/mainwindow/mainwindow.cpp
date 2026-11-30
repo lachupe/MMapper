@@ -12,12 +12,12 @@
 #include "../adventure/xpstatuswidget.h"
 #include "../client/ClientWidget.h"
 #include "../client/HotkeyManager.h"
-#include "../clock/mumeclock.h"
 #include "../clock/mumeclockwidget.h"
 #include "../display/InfomarkSelection.h"
 #include "../display/MapCanvasData.h"
 #include "../display/MapCanvasWindow.h"
 #include "../display/mapwindow.h"
+#include "mumeproto/mumeclock.h"
 #ifndef MMAPPER_NO_FRONTEND
 #include "../frontend/FrontendServer.h"
 #endif
@@ -336,7 +336,13 @@ MainWindow::MainWindow()
         m_dockDialogRemoteEdits = dock;
     });
 
-    m_mumeClock = new MumeClock(getConfig().mumeClock.startEpoch, deref(m_gameObserver), this);
+    m_mumeClock = new MumeClock(getConfig().mumeClock.startEpoch,
+                                deref(m_gameObserver),
+                                mumeproto::hostTimerFactory<QTimer>(),
+                                this);
+    connect(m_mumeClock, &MumeClock::sig_startEpochChanged, this, [](const int64_t startEpoch) {
+        setConfig().mumeClock.startEpoch = startEpoch;
+    });
     if constexpr (!NO_UPDATER) {
         m_updateDialog = new UpdateDialog(this);
     }

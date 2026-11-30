@@ -8,7 +8,7 @@
 #include "../src/mpi/MumeEditOptions.h"
 #include "../src/mpi/MumeEditOptionsJson.h"
 #include "../src/mpi/RemoteEditDocumentOps.h"
-#include "../src/proxy/GmcpMessage.h"
+#include "mumeproto/GmcpMessage.h"
 
 #include <QTextCursor>
 #include <QTextDocument>
