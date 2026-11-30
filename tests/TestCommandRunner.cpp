@@ -1048,86 +1048,79 @@ void TestCommandRunner::quietAllowedTest()
 
 void TestCommandRunner::quietIdleTest()
 {
-    // It is sent only when no reply of the player's is still to come. Here the player's `look`
-    // has gone out and its prompt has not come: the command waits.
+    // It is sent only when no reply of the player's is still to come, and it never waits for
+    // that: asked while MUME is not idle, it is refused at once and nothing is sent. Here the
+    // player's `look` has gone out and its prompt has not come.
     Mume mume;
     mume.player(QStringLiteral("look"));
     mume.flush();
     mume.requestQuiet(R"({"id":"k","text":"prac"})");
     QCOMPARE(mume.sent, QStringList{"look"});
-    QVERIFY(mume.trade->busy());
+    QVERIFY(!mume.trade->busy());
+    QCOMPARE(mume.status(), QStringLiteral("refused"));
+    QCOMPARE(mume.reason(), QStringLiteral("not idle"));
+    QCOMPARE(mume.last()["text"].toString(), QStringLiteral("prac"));
+    QVERIFY(mume.quiet.isEmpty());
+    // Nothing is sent later either: the request is over.
     mume.line(QStringLiteral("A dark cave"));
-    mume.trade->expire();
-    QCOMPARE(mume.sent, QStringList{"look"});
-    // Its prompt: every line has had one. Half a second later the command goes.
     mume.prompt();
-    QCOMPARE(mume.sent, QStringList{"look"});
     mume.clock += CommandRunner::QUIET_SETTLE_MS;
     mume.trade->expire();
+    QCOMPARE(mume.sent, QStringList{"look"});
+    // Asked again once the prompt is in and half a second has gone: it goes at once.
+    mume.requestQuiet(R"({"id":"k2","text":"prac"})");
     QCOMPARE(mume.sent, (QStringList{"look", "prac"}));
-    QVERIFY(mume.ops.empty());
+    QVERIFY(mume.trade->busy());
 
-    // Two lines out and one prompt back: still one to come.
+    // Two lines out and one prompt back: still one to come, so it is refused.
     Mume two;
     two.player(QStringLiteral("north"));
     two.player(QStringLiteral("look"));
     two.flush();
+    two.line(QStringLiteral("A dark cave"));
+    two.prompt();
+    two.clock += CommandRunner::QUIET_SETTLE_MS;
     two.requestQuiet(R"({"id":"l","text":"prac"})");
-    two.line(QStringLiteral("A dark cave"));
-    two.prompt();
-    two.clock += CommandRunner::QUIET_SETTLE_MS;
-    two.trade->expire();
     QCOMPARE(two.sent.size(), 2);
+    QCOMPARE(two.reason(), QStringLiteral("not idle"));
     two.line(QStringLiteral("A dark cave"));
     two.prompt();
     two.clock += CommandRunner::QUIET_SETTLE_MS;
-    two.trade->expire();
+    two.requestQuiet(R"({"id":"l2","text":"prac"})");
     QCOMPARE(two.sent.back(), QStringLiteral("prac"));
 
-    // MUME is in the middle of saying something (no prompt since): it waits; and a player who
-    // never stops gets it refused, with nothing sent.
-    Mume never;
-    never.player(QStringLiteral("look"));
-    never.flush();
-    never.requestQuiet(R"({"id":"m","text":"prac"})");
+    // MUME is in the middle of saying something (a fight, no prompt since): refused at once,
+    // nothing sent, and nothing follows.
+    Mume fight;
+    fight.player(QStringLiteral("look"));
+    fight.flush();
     for (int i = 0; i < 9; ++i) {
-        never.clock += 1000;
-        never.line(QStringLiteral("You hit a wolf."));
-        never.trade->expire();
+        fight.clock += 1000;
+        fight.line(QStringLiteral("You hit a wolf."));
     }
-    QCOMPARE(never.sent, QStringList{"look"});
-    QCOMPARE(never.status(), QStringLiteral("refused"));
-    QCOMPARE(never.reason(), QStringLiteral("not idle"));
-    QCOMPARE(never.last()["text"].toString(), QStringLiteral("prac"));
-    QVERIFY(never.quiet.isEmpty());
-    QVERIFY(!never.trade->busy());
+    fight.requestQuiet(R"({"id":"m","text":"prac"})");
+    QCOMPARE(fight.sent, QStringList{"look"});
+    QCOMPARE(fight.status(), QStringLiteral("refused"));
+    QCOMPARE(fight.reason(), QStringLiteral("not idle"));
+    QCOMPARE(fight.last()["text"].toString(), QStringLiteral("prac"));
+    QVERIFY(fight.quiet.isEmpty());
+    QVERIFY(!fight.trade->busy());
+    fight.clock += CommandRunner::QUIET_IDLE_MS;
+    fight.trade->expire();
+    QCOMPARE(fight.sent, QStringList{"look"});
 
     // A line that never gets its prompt does not block for ever: after three seconds with
-    // nothing sent and nothing said, MUME is idle.
+    // nothing sent and nothing said, MUME is idle, for a request made after that.
     Mume silent;
     silent.player(QStringLiteral("look"));
     silent.flush();
-    silent.requestQuiet(R"({"id":"n","text":"prac"})");
     silent.clock += CommandRunner::QUIET_IDLE_MS - 1;
-    silent.trade->expire();
+    silent.requestQuiet(R"({"id":"n","text":"prac"})");
     QCOMPARE(silent.sent, QStringList{"look"});
+    QCOMPARE(silent.reason(), QStringLiteral("not idle"));
     silent.clock += 1;
-    silent.trade->expire();
+    silent.requestQuiet(R"({"id":"n2","text":"prac"})");
     QCOMPARE(silent.sent, (QStringList{"look", "prac"}));
-
-    // The player types while it waits: the line goes, and the wait starts again.
-    Mume typing;
-    typing.player(QStringLiteral("look"));
-    typing.flush();
-    typing.requestQuiet(R"({"id":"o","text":"prac"})");
-    typing.prompt();
-    typing.player(QStringLiteral("north"));
-    QCOMPARE(typing.pending, QStringList{"north"});
-    typing.flush();
-    typing.clock += CommandRunner::QUIET_SETTLE_MS;
-    typing.trade->expire();
-    QCOMPARE(typing.sent, (QStringList{"look", "north"}));
-    QVERIFY(typing.trade->busy());
 }
 
 void TestCommandRunner::quietPagerTest()

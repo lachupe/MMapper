@@ -918,6 +918,75 @@ const AffectLine g_affectLines[] = {
     // is the watch room's "Your awareness decreases.", so it is not told apart.
     AFFECT_LINE(R"(^You feel aware of all that is foul and evil\.$)", UP, "detect evil"),
     AFFECT_LINE(R"(^You feel a strange taste in your mouth\.$)", DOWN, "antidote"),
+    // Community-observed lines (FEAT.419 in mume3d, its ADR 0184): the timer table of Khazdul's
+    // mumecockpit (github.com/Khazdul/mumecockpit, lua/core/affects_data.lua at 0fffa08b), which
+    // the user allows to copy; no powwow log had them. Where one line ends an effect and starts
+    // its after-effect (second wind and winded, the haste tea, heightened senses, dark aura), it
+    // is read as the end of the first: the after-effect is left to `stat`. Not taken: "Your eyes
+    // tingle." (ambiguous, above), "A warm feeling runs through your body." (antidote here, a
+    // failed potion in another tool, poison's end in a longer wording), "You are full." (hunger
+    // and thirst alike), "You completely drain..." (no subject), the two robes (one end line
+    // for both).
+    AFFECT_LINE(R"(^Your awareness of evil is refreshed\.$)", REFRESH, "detect evil"),
+    AFFECT_LINE(R"(^You sense the red in your vision disappear\.$)", DOWN, "detect evil"),
+    AFFECT_LINE(R"(^Your night vision is refreshed\.$)", REFRESH, "night vision"),
+    AFFECT_LINE(R"(^You feel a renewed righteousness\.$)", REFRESH, "protection from evil"),
+    AFFECT_LINE(R"(^You feel more exposed\.$)", DOWN, "shroud"),
+    AFFECT_LINE(R"(^You feel a pleasant warmth filling your limbs\.$)", UP, "miruvor"),
+    AFFECT_LINE(R"(^The warmth of the cordial slowly leaves your body\.$)", DOWN, "miruvor"),
+    AFFECT_LINE(R"(^You feel a surge of power\.$)", UP, "blood of sauron"),
+    AFFECT_LINE(R"(^An icy gust of wind makes you shiver with cold\.$)", UP, "chill touch"),
+    AFFECT_LINE(R"(^Your lungs seem to burst as .+$)", UP, "smother"),
+    AFFECT_LINE(R"(^You do not feel hungry anymore\.$)", DOWN, "hunger"),
+    AFFECT_LINE(
+        R"(^(?:You do not feel thirsty anymore|You are not thirsty anymore|You feel less thirsty)\.$)",
+        DOWN,
+        "thirst"),
+    AFFECT_LINE(R"(^You are filled with anger!$)", UP, "anger"),
+    AFFECT_LINE(R"(^Your focus sharpens as you share (?:an enslaved shadow|a dreadful warg)\b.*$)",
+                UP,
+                "shadow-link"),
+    AFFECT_LINE(R"(^Your link to the wraith-world disappears\.$)", DOWN, "shadow-link"),
+    AFFECT_LINE(R"(^A spectral energy courses through your veins\.$)", UP, "spectral health"),
+    AFFECT_LINE(R"(^The spectral energy sustaining your health wanes\.$)", DOWN, "spectral health"),
+    AFFECT_LINE(R"(^Your burden is (?:really heavy|sheer torture)\.$)", UP, "heavy burden"),
+    AFFECT_LINE(R"(^(?:Your load feels light|Your burden is no longer all that heavy)\.$)",
+                DOWN,
+                "heavy burden"),
+    AFFECT_LINE(R"(^As you remove the amulet, a cloud descends over your mind\.$)", UP, "torpor"),
+    AFFECT_LINE(R"(^You feel much better now\.$)", DOWN, "torpor"),
+    AFFECT_LINE(
+        R"(^As you drink from the murky river, a wave of exhaustion sweeps over you and you are cast into a deep sleep\.$)",
+        UP,
+        "dreaming"),
+    AFFECT_LINE(
+        R"(^(?:A deep fog recedes from your sleep, and you feel once again able to wake|The visions end abruptly and your mind reels from the shock)\.$)",
+        DOWN,
+        "dreaming"),
+    AFFECT_LINE(R"(^Tethel gently ties a blindfold over your eyes\.$)", UP, "blindfolded"),
+    AFFECT_LINE(R"(^Tethel removes your blindfold and helps you disembark\.$)", DOWN, "blindfolded"),
+    AFFECT_LINE(R"(^You feel your Master's strength join your own\.$)", UP, "shadow-veil"),
+    AFFECT_LINE(R"(^You feel your Master's strength refreshed\.$)", REFRESH, "shadow-veil"),
+    AFFECT_LINE(R"(^Your Master's strength leaves you\.$)", DOWN, "shadow-veil"),
+    AFFECT_LINE(R"(^You feel comfortable\.$)", UP, "comfortable"),
+    AFFECT_LINE(R"(^You no longer feel comfortable\.$)", DOWN, "comfortable"),
+    AFFECT_LINE(R"(^You're starting to feel very comfortable\.$)", UP, "very comfortable"),
+    AFFECT_LINE(R"(^(?:You no longer feel very comfortable|You feel slightly less comfortable)\.$)",
+                DOWN,
+                "very comfortable"),
+    AFFECT_LINE(R"(^You feel a surge of energy as you gain a second wind\.$)", UP, "second wind"),
+    AFFECT_LINE(R"(^Your energy wanes as your second wind fades\.$)", DOWN, "second wind"),
+    AFFECT_LINE(R"(^As you drink the tea, your muscles begin to quiver and twitch\.$)", UP, "haste"),
+    AFFECT_LINE(R"(^You feel less hasty\.$)", DOWN, "haste"),
+    AFFECT_LINE(
+        R"(^You quaff the potion and a pounding fills your head, but it is soon replaced with calm, sharp focus\.$)",
+        UP,
+        "heightened senses"),
+    AFFECT_LINE(R"(^Your new-found clarity fades and is replaced by a slight headache\.$)",
+                DOWN,
+                "heightened senses"),
+    AFFECT_LINE(R"(^You are surrounded by a murky aura\.$)", UP, "dark aura"),
+    AFFECT_LINE(R"(^The dark aura surrounding you fades\.$)", DOWN, "dark aura"),
     // Heals: cure light, cure serious, cure critic, heal, a pale blue stone, and on others.
     AFFECT_LINE(R"(^Your scratches and bruises disappear\.$)", UP, "heal"),
     AFFECT_LINE(R"(^You begin to see scars fade away and a feeling of health comes over you\.$)",

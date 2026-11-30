@@ -95,8 +95,9 @@ NODISCARD GmcpMessage makeQuietHidden(const QuietReplyState &state);
 /// - It is sent only when nothing else is under way: no operation, no pager, and MUME at a real
 ///   prompt that came after the last line sent to it, by anyone, with as many prompts seen as
 ///   lines sent and half a second gone; or three seconds of nothing sent and nothing said at
-///   all. So no reply of the player's is still to come when the window opens. Until then the
-///   request waits, at most eight seconds, and is refused as `not idle` after that.
+///   all. So no reply of the player's is still to come when the window opens. Otherwise the
+///   request is refused at once as `not idle`: it never waits, since a fight may start meanwhile
+///   and the line would go out between its rounds. The frontend asks again when it is quiet.
 /// - When the command has reached MUME the runner tells the parser (sig2_quietCommand BEGIN),
 ///   which from then on keeps the reply out of the terminal and hands its lines over
 ///   (QuietCapture; sig2_quietLine, sig2_quietEnded). The pager the parser hid is the only one
@@ -128,8 +129,6 @@ public:
     static constexpr int64_t STEP_TIMEOUT_MS = 15000;
     /// A quiet command's reply: from its reaching MUME, and from each pager answer.
     static constexpr int64_t QUIET_TIMEOUT_MS = 4000;
-    /// How long a quiet command waits for MUME to be idle before it is refused.
-    static constexpr int64_t QUIET_WAIT_MS = 8000;
     /// MUME is idle this long after the last line sent, once every line has had its prompt.
     static constexpr int64_t QUIET_SETTLE_MS = 500;
     /// And after this long with nothing sent and nothing said, whatever the count of prompts.
@@ -194,10 +193,9 @@ private:
         QStringList commands;
         bool untilLimit = false;
         std::optional<int64_t> sessionsLeft;
-        /// A quiet command: not submitted yet, MUME not being idle; another line reached MUME
-        /// between its being submitted and its reaching MUME, so that reply would come first;
-        /// the parser saw the prompt that ends its reply; more lines came than are kept.
-        bool waiting = false;
+        /// A quiet command: another line reached MUME between its being submitted and its
+        /// reaching MUME, so that reply would come first; the parser saw the prompt that ends
+        /// its reply; more lines came than are kept.
         bool raced = false;
         bool ended = false;
         bool truncated = false;
@@ -283,8 +281,8 @@ public:
     void beforePlayerLine(const QString &line);
     /// Stops the running operation without sending anything more.
     void abort(const QString &reason);
-    /// Fails the running step if its time is up, and sends a quiet command that was waiting
-    /// for MUME to be idle. FrontendServer calls it four times a second while busy.
+    /// Fails the running step if its time is up. FrontendServer calls it four times a second
+    /// while busy.
     void expire();
     /// Whether a frontend is driving, which is what lets the runner send anything.
     void setDriving(bool driving);
@@ -309,7 +307,6 @@ private:
     void onQuietLine(const QString &line);
     NODISCARD bool quiet() const { return m_op.has_value() && m_op->kind == KindEnum::QUIET; }
     NODISCARD bool idle() const;
-    void sendQuietWhenIdle();
     void maybeSetViewer();
     void resetConnection();
 };

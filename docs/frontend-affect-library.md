@@ -68,6 +68,21 @@ Count: 28 effect names before (27 lasting or condition, plus `heal`), 37 now: 9 
 (disease, smother, chill touch, sleep, paralysis, hunger, thirst, detect evil, antidote) and
 the panic up line, plus the watch room "this room" wording.
 
+## Community-observed lines (FEAT.419)
+
+47 more lines come from the timer table of Khazdul's mumecockpit (github.com/Khazdul/mumecockpit,
+`lua/core/affects_data.lua` at 0fffa08b; the user allows the copy), not from the powwow logs:
+detect evil's down and renewal, the renewals of night vision and protection from evil, shroud's
+"You feel more exposed.", miruvor up and down, blood of sauron's and chill touch's and smother's
+up, the ends of hunger ("You do not feel hungry anymore.") and thirst (three wordings), and new
+effects: anger, shadow-link, spectral health, heavy burden, torpor, dreaming, blindfolded,
+shadow-veil, comfortable, very comfortable, second wind, haste, heightened senses, dark aura.
+Names are `stat`'s words, which the stat reconcile needs. Where one line ends an effect and
+starts its after-effect (winded, the tea's recovery, the faded senses and aura), it is read as the
+first one's end; the after-effect is left to `stat`. Not taken: "A warm feeling runs through your
+body." (antidote here, a failed potion elsewhere), "You are full.", "You completely drain...",
+the two robes (one end line for both). Test: `TestCombatLines::affectCommunityTest`.
+
 ## Unknown or untestable
 
 - **Ambiguous lines**, no event on purpose: "Your eyes tingle." (night vision or detect
