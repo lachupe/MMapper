@@ -1,0 +1,3 @@
+[submodule "external/mume3d-libs"]
+	path = external/mume3d-libs
+	url = https://github.com/lachupe/mume3d-libs.git

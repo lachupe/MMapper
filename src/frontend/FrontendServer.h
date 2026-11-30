@@ -6,9 +6,6 @@
 #include "../global/Signal2.h"
 #include "../global/macros.h"
 #include "../map/roomid.h"
-#include "../parser/CharAffects.h"
-#include "../parser/CharNeeds.h"
-#include "../parser/LoginLines.h"
 #include "../proxy/GmcpMessage.h"
 #include "CommandRunner.h"
 #include "FrontendLoginMemory.h"
@@ -18,6 +15,9 @@
 #include "FrontendSession.h"
 #include "FrontendSubscriptions.h"
 #include "ImportantLog.h"
+#include "mumetext/CharAffects.h"
+#include "mumetext/CharNeeds.h"
+#include "mumetext/LoginLines.h"
 
 #include <cstdint>
 #include <list>

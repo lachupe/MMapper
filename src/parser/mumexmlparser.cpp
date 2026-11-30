@@ -21,11 +21,11 @@
 #include "../mapdata/mapdata.h"
 #include "../proxy/GmcpMessage.h"
 #include "../proxy/telnetfilter.h"
-#include "CombatLines.h"
-#include "GameStateLines.h"
-#include "LineTags.h"
-#include "LineText.h"
 #include "abstractparser.h"
+#include "mumetext/CombatLines.h"
+#include "mumetext/GameStateLines.h"
+#include "mumetext/LineTags.h"
+#include "mumetext/LineText.h"
 
 #include <cctype>
 #include <list>
@@ -78,7 +78,8 @@ MumeXmlParser::MumeXmlParser(MapData &md,
                              AbstractParserOutputs &outputs,
                              ParserCommonData &parserCommonData)
     : MumeXmlParserBase{parent, mc, md, group, hm, proxyGmcp, outputs, parserCommonData}
-    , m_chunkFrame{observer}
+    , m_chunkListener{observer}
+    , m_chunkFrame{m_chunkListener}
     , m_observer{observer}
 {
     // Every line on its way to MUME, from MMapper's own client and from a frontend's

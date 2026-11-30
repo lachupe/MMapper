@@ -4,9 +4,9 @@
 
 #include "../global/RuleOf5.h"
 #include "../global/macros.h"
-#include "../parser/LineTags.h"
 #include "../proxy/GmcpMessage.h"
 #include "LogRules.h"
+#include "mumetext/LineTags.h"
 
 #include <cstdint>
 #include <deque>

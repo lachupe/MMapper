@@ -31,7 +31,14 @@ void MumeXmlParser::slot_parseGmcpInput(const GmcpMessage &msg)
     // Who is in the room, so that their lines in a room display are not taken for objects.
     // Room.Chars.Set is an array and .Remove a bare number, so this comes before the check
     // for an object below.
-    m_roomContentsTracker.receiveChars(msg);
+    if (const auto change = msg.isRoomCharsSet()      ? std::optional{RoomCharsChangeEnum::SET}
+                            : msg.isRoomCharsAdd()    ? std::optional{RoomCharsChangeEnum::ADD}
+                            : msg.isRoomCharsUpdate() ? std::optional{RoomCharsChangeEnum::UPDATE}
+                            : msg.isRoomCharsRemove() ? std::optional{RoomCharsChangeEnum::REMOVE}
+                                                      : std::nullopt;
+        change.has_value() && msg.getJson().has_value()) {
+        m_roomContentsTracker.receiveChars(*change, msg.getJson()->toQByteArray());
+    }
 
     // Char.Name is sent only on login, and Room.Info only in the game: a character is playing. In the
     // void a Room.Info may be MUME's of the void itself: only a command sent brings the character back.

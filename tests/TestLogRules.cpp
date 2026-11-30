@@ -6,15 +6,15 @@
 #include "../src/frontend/ImportantLog.h"
 #include "../src/frontend/LogRules.h"
 #include "../src/observer/gameobserver.h"
-#include "../src/parser/CharLines.h"
-#include "../src/parser/ChunkFrame.h"
-#include "../src/parser/CombatLines.h"
-#include "../src/parser/ItemLines.h"
-#include "../src/parser/LineTags.h"
-#include "../src/parser/TradeLines.h"
-#include "../src/parser/XmlElement.h"
 #include "../src/proxy/GmcpMessage.h"
 #include "TradeReaders.h"
+#include "mumetext/CharLines.h"
+#include "mumetext/ChunkFrame.h"
+#include "mumetext/CombatLines.h"
+#include "mumetext/ItemLines.h"
+#include "mumetext/LineTags.h"
+#include "mumetext/TradeLines.h"
+#include "mumetext/XmlElement.h"
 
 #include <QElapsedTimer>
 #include <QFile>

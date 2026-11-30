@@ -2,9 +2,9 @@
 
 MUME gives no durations. MMapper tracks the effects on the player's character from the
 lines each effect produces when it goes up, comes down or is refreshed, and sets the list
-right with every `stat`. The table is `g_affectLines[]` in `src/parser/CombatLines.cpp`
+right with every `stat`. The table is `g_affectLines[]` in `external/mume3d-libs/mumetext/src/mumetext/CombatLines.cpp`
 (events: kind `affect` or `condition`, phase `up` / `down` / `refresh`, detail = effect);
-`CharAffectsTracker` in `src/parser/CharAffects.cpp` keeps the list and
+`CharAffectsTracker` in `external/mume3d-libs/mumetext/src/mumetext/CharAffects.cpp` keeps the list and
 `MMapper.Char.Affects` publishes it. Tests: `TestCombatLines::affectTest`,
 `affectLibraryTest`, `harmfulConditionTest`, and `TestFrontend` (tracker).
 

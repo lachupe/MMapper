@@ -519,65 +519,14 @@ set(mmapper_SRCS
     parser/AbstractParser-Utils.h
     parser/Action.cpp
     parser/Action.h
-    parser/AccountLines.cpp
-    parser/AccountLines.h
-    parser/CharAffects.cpp
-    parser/CharAffects.h
-    parser/CharConsider.cpp
-    parser/CharConsider.h
-    parser/CharFollowers.cpp
-    parser/CharFollowers.h
-    parser/CharLines.cpp
-    parser/CharLines.h
-    parser/CharNeeds.cpp
-    parser/CharNeeds.h
-    parser/CharRefused.cpp
-    parser/CharRefused.h
-    parser/ChunkFrame.cpp
-    parser/ChunkFrame.h
-    parser/CombatLines.cpp
-    parser/CombatLines.h
     parser/CommandQueue.cpp
     parser/CommandQueue.h
-    parser/ContainerLines.cpp
-    parser/ContainerLines.h
     parser/DoorAction.cpp
     parser/DoorAction.h
-    parser/ExitLooks.cpp
-    parser/ExitLooks.h
-    parser/GameStateLines.cpp
-    parser/GameStateLines.h
-    parser/ItemLines.cpp
-    parser/ItemLines.h
     parser/LineFlags.h
-    parser/LineReader.cpp
-    parser/LineReader.h
-    parser/LineTags.cpp
-    parser/LineTags.h
-    parser/LineText.cpp
-    parser/LineText.h
-    parser/LoginLines.cpp
-    parser/LoginLines.h
-    parser/QuietCapture.cpp
-    parser/QuietCapture.h
-    parser/CommGroup.cpp
-    parser/CommGroup.h
-    parser/RoomContents.cpp
-    parser/RoomContents.h
-    parser/RoomDoors.cpp
-    parser/RoomSocial.cpp
-    parser/RoomSocial.h
-    parser/SocialLines.inc
-    parser/RoomDoors.h
+    parser/ObserverAdapters.cpp
+    parser/ObserverAdapters.h
     parser/SendToUserSourceEnum.h
-    parser/TradeLines.cpp
-    parser/TradeLines.h
-    parser/WeatherLines.cpp
-    parser/WeatherLines.h
-    parser/XmlElement.cpp
-    parser/XmlElement.h
-    parser/XmlElementTracker.cpp
-    parser/XmlElementTracker.h
     parser/abstractparser.cpp
     parser/abstractparser.h
     parser/mumexmlparser-gmcp.cpp
@@ -978,6 +927,7 @@ target_include_directories(mm_map SYSTEM PUBLIC
 target_link_libraries(mm_global PUBLIC
     Qt6::Core
     Qt6::Widgets
+    mumetext
     coverage_config
 )
 if(WIN32)

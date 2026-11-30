@@ -539,6 +539,13 @@ if(NOT WITH_UPDATER)
     add_definitions(/DMMAPPER_NO_UPDATER)
 endif()
 
+# mume3d-libs (git submodule): MUME's line readers, mumetext, shared with mume3d's own core. Only
+# mumetext is used here; its tests run in mume3d-libs itself. Added after the compile definitions
+# above (_GLIBCXX_DEBUG in Debug), so that it is built with the same standard library as MMapper.
+set(MUME3D_LIBS_CORE OFF)
+set(MUME3D_LIBS_TESTS OFF)
+add_subdirectory(external/mume3d-libs EXCLUDE_FROM_ALL)
+
 add_subdirectory(src)
 add_subdirectory(appdata)
 if(WITH_TESTS)

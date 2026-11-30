@@ -6,13 +6,13 @@
 #include "../src/frontend/CommandRunner.h"
 #include "../src/frontend/FrontendSubscriptions.h"
 #include "../src/observer/gameobserver.h"
-#include "../src/parser/CharLines.h"
-#include "../src/parser/ChunkFrame.h"
-#include "../src/parser/GameStateLines.h"
-#include "../src/parser/QuietCapture.h"
-#include "../src/parser/TradeLines.h"
 #include "../src/proxy/GmcpMessage.h"
 #include "TradeReaders.h"
+#include "mumetext/CharLines.h"
+#include "mumetext/ChunkFrame.h"
+#include "mumetext/GameStateLines.h"
+#include "mumetext/QuietCapture.h"
+#include "mumetext/TradeLines.h"
 
 #include <memory>
 #include <vector>

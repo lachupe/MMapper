@@ -5,10 +5,10 @@
 #include "../global/RuleOf5.h"
 #include "../global/Signal2.h"
 #include "../global/macros.h"
-#include "../parser/GameStateLines.h"
-#include "../parser/TradeLines.h"
 #include "../proxy/GmcpMessage.h"
 #include "ViewerClaim.h"
+#include "mumetext/GameStateLines.h"
+#include "mumetext/TradeLines.h"
 
 #include <cstdint>
 #include <deque>

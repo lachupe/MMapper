@@ -3,7 +3,7 @@
 // Copyright (C) 2026 The MMapper Authors
 
 #include "../global/macros.h"
-#include "../parser/LineTags.h"
+#include "mumetext/LineTags.h"
 
 #include <cstdint>
 #include <optional>

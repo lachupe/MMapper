@@ -10,29 +10,30 @@
 #include "../map/CommandId.h"
 #include "../map/PromptFlags.h"
 #include "../observer/gameobserver.h"
-#include "AccountLines.h"
-#include "CharConsider.h"
-#include "CharFollowers.h"
-#include "CharLines.h"
-#include "CharNeeds.h"
-#include "CharRefused.h"
-#include "ChunkFrame.h"
-#include "CombatLines.h"
-#include "ContainerLines.h"
-#include "ExitLooks.h"
-#include "ItemLines.h"
 #include "LineFlags.h"
-#include "LineReader.h"
-#include "LineTags.h"
-#include "LoginLines.h"
-#include "CommGroup.h"
-#include "RoomContents.h"
-#include "RoomDoors.h"
-#include "RoomSocial.h"
-#include "TradeLines.h"
-#include "WeatherLines.h"
-#include "XmlElementTracker.h"
+#include "ObserverAdapters.h"
 #include "abstractparser.h"
+#include "mumetext/AccountLines.h"
+#include "mumetext/CharConsider.h"
+#include "mumetext/CharFollowers.h"
+#include "mumetext/CharLines.h"
+#include "mumetext/CharNeeds.h"
+#include "mumetext/CharRefused.h"
+#include "mumetext/ChunkFrame.h"
+#include "mumetext/CombatLines.h"
+#include "mumetext/CommGroup.h"
+#include "mumetext/ContainerLines.h"
+#include "mumetext/ExitLooks.h"
+#include "mumetext/ItemLines.h"
+#include "mumetext/LineReader.h"
+#include "mumetext/LineTags.h"
+#include "mumetext/LoginLines.h"
+#include "mumetext/RoomContents.h"
+#include "mumetext/RoomDoors.h"
+#include "mumetext/RoomSocial.h"
+#include "mumetext/TradeLines.h"
+#include "mumetext/WeatherLines.h"
+#include "mumetext/XmlElementTracker.h"
 
 #include <optional>
 #include <string_view>
@@ -111,6 +112,8 @@ private:
     ConsiderReader m_considerReader;
     /// MUME's replies at shops, guilds and inns and to `trop`. See TradeLinesTracker.
     TradeLinesTracker m_tradeLines;
+    /// What the chunk frame reports, passed on to the GameObserver.
+    ObserverChunkListener m_chunkListener;
     /// What each chunk of MUME's output is (a line, the pager, the real prompt, a twiddler),
     /// the pager, and the quiet command's window. See ChunkFrame.
     ChunkFrame m_chunkFrame;

@@ -3,8 +3,9 @@
 // Copyright (C) 2026 The MMapper Authors
 
 #include "../src/observer/gameobserver.h"
-#include "../src/parser/ChunkFrame.h"
-#include "../src/parser/TradeLines.h"
+#include "../src/parser/ObserverAdapters.h"
+#include "mumetext/ChunkFrame.h"
+#include "mumetext/TradeLines.h"
 
 /// What MumeXmlParser does with the trade tracker and its chunk frame, for the tests that drive
 /// them without a parser: begin the chunk, the line readers, the prompt readers, end the chunk.
@@ -13,13 +14,15 @@ class TradeReaders final
 private:
     GameObserver &m_observer;
     TradeLinesTracker m_tracker;
+    ObserverChunkListener m_listener;
     ChunkFrame m_frame;
     MudChunkKindEnum m_chunk = MudChunkKindEnum::LINE;
 
 public:
     explicit TradeReaders(GameObserver &observer)
         : m_observer{observer}
-        , m_frame{observer}
+        , m_listener{observer}
+        , m_frame{m_listener}
     {}
 
     /// False when the line is the answer to a pager, which is no command for any tracker.

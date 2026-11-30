@@ -6,14 +6,14 @@
 
 #include <QObject>
 
-class NODISCARD_QOBJECT TestLogLines final : public QObject
+class NODISCARD_QOBJECT TestTradeMessages final : public QObject
 {
     Q_OBJECT
 
 public:
-    TestLogLines() = default;
-    ~TestLogLines() override = default;
+    TestTradeMessages();
+    ~TestTradeMessages() final;
 
 private Q_SLOTS:
-    static void logLinesTest();
+    static void messagesTest();
 };

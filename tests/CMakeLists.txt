@@ -55,12 +55,8 @@ add_library(mm_test STATIC
     ../src/configuration/GroupConfig.h
     ../src/observer/gameobserver.cpp
     ../src/observer/gameobserver.h
-    ../src/parser/GameStateLines.cpp
-    ../src/parser/GameStateLines.h
-    ../src/parser/LoginLines.cpp
-    ../src/parser/LineReader.cpp
-    ../src/parser/LineReader.h
-    ../src/parser/LoginLines.h
+    ../src/parser/ObserverAdapters.cpp
+    ../src/parser/ObserverAdapters.h
     ../src/proxy/GmcpMessage.cpp
     ../src/proxy/GmcpMessage.h
 )
@@ -72,72 +68,15 @@ set_target_properties(mm_test PROPERTIES
 )
 target_link_libraries(mm_test
     mm_global
+    mumetext
     Qt6::Core
     Qt6::Network
     coverage_config
 )
 
-# The parser's line readers, MumeXmlParser's inputs: one library for every test that reads MUME's
-# lines, so that no file keeps a copy of a helper to avoid a link dependency (src/parser/LineText.h).
-# GameStateLines, LoginLines and LineReader are in mm_test, which the observer needs as well.
-add_library(mm_parser_lines STATIC
-    ../src/parser/AccountLines.cpp
-    ../src/parser/AccountLines.h
-    ../src/parser/CharAffects.cpp
-    ../src/parser/CharAffects.h
-    ../src/parser/CharConsider.cpp
-    ../src/parser/CharConsider.h
-    ../src/parser/CharFollowers.cpp
-    ../src/parser/CharFollowers.h
-    ../src/parser/CharLines.cpp
-    ../src/parser/CharLines.h
-    ../src/parser/CharNeeds.cpp
-    ../src/parser/CharRefused.cpp
-    ../src/parser/CharRefused.h
-    ../src/parser/ChunkFrame.cpp
-    ../src/parser/ChunkFrame.h
-    ../src/parser/CombatLines.cpp
-    ../src/parser/CombatLines.h
-    ../src/parser/ContainerLines.cpp
-    ../src/parser/ContainerLines.h
-    ../src/parser/ExitLooks.cpp
-    ../src/parser/ExitLooks.h
-    ../src/parser/ItemLines.cpp
-    ../src/parser/ItemLines.h
-    ../src/parser/LineTags.cpp
-    ../src/parser/LineTags.h
-    ../src/parser/LineText.cpp
-    ../src/parser/LineText.h
-    ../src/parser/QuietCapture.cpp
-    ../src/parser/QuietCapture.h
-    ../src/parser/CommGroup.cpp
-    ../src/parser/RoomContents.cpp
-    ../src/parser/RoomContents.h
-    ../src/parser/RoomDoors.cpp
-    ../src/parser/RoomSocial.cpp
-    ../src/parser/RoomDoors.h
-    ../src/parser/TradeLines.cpp
-    ../src/parser/TradeLines.h
-    ../src/parser/WeatherLines.cpp
-    ../src/parser/WeatherLines.h
-    ../src/parser/XmlElement.cpp
-    ../src/parser/XmlElement.h
-    ../src/parser/XmlElementTracker.cpp
-    ../src/parser/XmlElementTracker.h
-)
-set_target_properties(mm_parser_lines PROPERTIES
-    CXX_STANDARD 20
-    CXX_STANDARD_REQUIRED ON
-    CXX_EXTENSIONS OFF
-    COMPILE_FLAGS "${WARNING_FLAGS}"
-)
-target_link_libraries(mm_parser_lines
-    mm_test
-    mm_global
-    Qt6::Core
-    Qt6::Gui
-    coverage_config
-)
+# The parser's line readers are mumetext's (mume3d-libs); their own tests are there.
+add_library(mm_parser_lines INTERFACE)
+target_link_libraries(mm_parser_lines INTERFACE mumetext)
 
 # Clock
 set(clock_SRCS
@@ -236,308 +175,6 @@ set_target_properties(
   COMPILE_FLAGS "${WARNING_FLAGS}"
 )
 add_test(NAME TestProxy COMMAND TestProxy)
-
-# Combat lines
-set(TestCombatLines_SRCS TestCombatLines.cpp)
-add_executable(TestCombatLines ${TestCombatLines_SRCS})
-add_dependencies(TestCombatLines mm_test mm_global)
-target_link_libraries(TestCombatLines
-        mm_parser_lines
-        mm_test
-        mm_global
-        Qt6::Test
-        coverage_config)
-set_target_properties(
-  TestCombatLines PROPERTIES
-  CXX_STANDARD 20
-  CXX_STANDARD_REQUIRED ON
-  CXX_EXTENSIONS OFF
-  COMPILE_FLAGS "${WARNING_FLAGS}"
-)
-add_test(NAME TestCombatLines COMMAND TestCombatLines)
-
-# The account menu and its list of characters
-set(TestAccountLines_SRCS
-    TestAccountLines.cpp
-    )
-add_executable(TestAccountLines ${TestAccountLines_SRCS})
-add_dependencies(TestAccountLines mm_test mm_global)
-target_link_libraries(TestAccountLines
-        mm_parser_lines
-        mm_test
-        mm_global
-        Qt6::Test
-        coverage_config)
-set_target_properties(
-  TestAccountLines PROPERTIES
-  CXX_STANDARD 20
-  CXX_STANDARD_REQUIRED ON
-  CXX_EXTENSIONS OFF
-  COMPILE_FLAGS "${WARNING_FLAGS}"
-)
-add_test(NAME TestAccountLines COMMAND TestAccountLines)
-
-# MUME's login prompts and their refusals (LoginLines itself is in mm_test, for the observer)
-set(TestLoginLines_SRCS TestLoginLines.cpp)
-add_executable(TestLoginLines ${TestLoginLines_SRCS})
-add_dependencies(TestLoginLines mm_test mm_global)
-target_link_libraries(TestLoginLines
-        mm_test
-        mm_global
-        Qt6::Test
-        coverage_config)
-set_target_properties(
-  TestLoginLines PROPERTIES
-  CXX_STANDARD 20
-  CXX_STANDARD_REQUIRED ON
-  CXX_EXTENSIONS OFF
-  COMPILE_FLAGS "${WARNING_FLAGS}"
-)
-add_test(NAME TestLoginLines COMMAND TestLoginLines)
-
-# The character's figures: stat, score and info
-set(TestCharLines_SRCS TestCharLines.cpp)
-add_executable(TestCharLines ${TestCharLines_SRCS})
-add_dependencies(TestCharLines mm_test mm_global)
-target_link_libraries(TestCharLines
-        mm_parser_lines
-        mm_test
-        mm_global
-        Qt6::Test
-        coverage_config)
-set_target_properties(
-  TestCharLines PROPERTIES
-  CXX_STANDARD 20
-  CXX_STANDARD_REQUIRED ON
-  CXX_EXTENSIONS OFF
-  COMPILE_FLAGS "${WARNING_FLAGS}"
-)
-add_test(NAME TestCharLines COMMAND TestCharLines)
-
-# The followers of the player's character, and the answers to `order`
-set(TestFollowers_SRCS
-    TestFollowers.cpp
-    TestFollowers.h
-    )
-add_executable(TestFollowers ${TestFollowers_SRCS})
-add_dependencies(TestFollowers mm_test mm_global)
-target_link_libraries(TestFollowers
-        mm_parser_lines
-        mm_test
-        mm_global
-        Qt6::Test
-        coverage_config)
-set_target_properties(
-  TestFollowers PROPERTIES
-  CXX_STANDARD 20
-  CXX_STANDARD_REQUIRED ON
-  CXX_EXTENSIONS OFF
-  COMPILE_FLAGS "${WARNING_FLAGS}"
-)
-add_test(NAME TestFollowers COMMAND TestFollowers)
-
-# The refusals no other reader takes, and the doors of the current room
-set(TestRefusedDoors_SRCS
-    TestRefusedDoors.cpp
-    TestRefusedDoors.h
-    )
-add_executable(TestRefusedDoors ${TestRefusedDoors_SRCS})
-add_dependencies(TestRefusedDoors mm_test mm_global)
-target_link_libraries(TestRefusedDoors
-        mm_parser_lines
-        mm_test
-        mm_global
-        Qt6::Test
-        coverage_config)
-set_target_properties(
-  TestRefusedDoors PROPERTIES
-  CXX_STANDARD 20
-  CXX_STANDARD_REQUIRED ON
-  CXX_EXTENSIONS OFF
-  COMPILE_FLAGS "${WARNING_FLAGS}"
-)
-add_test(NAME TestRefusedDoors COMMAND TestRefusedDoors)
-
-# The user's logs as parser tests: door, follower and refused-move lines (mume3d TODO G.15)
-set(TestLogLines_SRCS
-    TestLogLines.cpp
-    TestLogLines.h
-    LogLinesData.h
-    )
-add_executable(TestLogLines ${TestLogLines_SRCS})
-add_dependencies(TestLogLines mm_test mm_global)
-target_link_libraries(TestLogLines
-        mm_parser_lines
-        mm_test
-        mm_global
-        Qt6::Test
-        coverage_config)
-set_target_properties(
-  TestLogLines PROPERTIES
-  CXX_STANDARD 20
-  CXX_STANDARD_REQUIRED ON
-  CXX_EXTENSIONS OFF
-  COMPILE_FLAGS "${WARNING_FLAGS}"
-)
-add_test(NAME TestLogLines COMMAND TestLogLines)
-
-# MUME's answers to looks at a side, paired with the looks (MMapper.Room.Look)
-set(TestExitLooks_SRCS
-    TestExitLooks.cpp
-    TestExitLooks.h
-    )
-add_executable(TestExitLooks ${TestExitLooks_SRCS})
-add_dependencies(TestExitLooks mm_test mm_global)
-target_link_libraries(TestExitLooks
-        mm_parser_lines
-        mm_test
-        mm_global
-        Qt6::Test
-        coverage_config)
-set_target_properties(
-  TestExitLooks PROPERTIES
-  CXX_STANDARD 20
-  CXX_STANDARD_REQUIRED ON
-  CXX_EXTENSIONS OFF
-  COMPILE_FLAGS "${WARNING_FLAGS}"
-)
-add_test(NAME TestExitLooks COMMAND TestExitLooks)
-
-# One interface for the parser's line readers: the reasons that reset them, one command for each
-# line sent, and the helpers they share (LineText)
-set(TestLineReaders_SRCS TestLineReaders.cpp TestLineReaders.h)
-add_executable(TestLineReaders ${TestLineReaders_SRCS})
-add_dependencies(TestLineReaders mm_test mm_global)
-target_link_libraries(TestLineReaders
-        mm_parser_lines
-        mm_test
-        mm_global
-        Qt6::Test
-        coverage_config)
-set_target_properties(
-  TestLineReaders PROPERTIES
-  CXX_STANDARD 20
-  CXX_STANDARD_REQUIRED ON
-  CXX_EXTENSIONS OFF
-  COMPILE_FLAGS "${WARNING_FLAGS}"
-)
-add_test(NAME TestLineReaders COMMAND TestLineReaders)
-
-# Shops, guilds, inns and trophies, the money in them, MUME's pager, and the quiet command's
-# window
-set(TestTradeLines_SRCS
-    TestTradeLines.cpp
-    ../src/frontend/TradeMessages.cpp
-    ../src/frontend/TradeMessages.h
-    )
-add_executable(TestTradeLines ${TestTradeLines_SRCS})
-add_dependencies(TestTradeLines mm_test mm_global)
-target_link_libraries(TestTradeLines
-        mm_parser_lines
-        mm_test
-        mm_global
-        Qt6::Test
-        coverage_config)
-set_target_properties(
-  TestTradeLines PROPERTIES
-  CXX_STANDARD 20
-  CXX_STANDARD_REQUIRED ON
-  CXX_EXTENSIONS OFF
-  COMPILE_FLAGS "${WARNING_FLAGS}"
-)
-add_test(NAME TestTradeLines COMMAND TestTradeLines)
-
-# Weather lines, and the ground they describe
-set(TestWeatherLines_SRCS
-    TestWeatherLines.cpp
-    )
-add_executable(TestWeatherLines ${TestWeatherLines_SRCS})
-add_dependencies(TestWeatherLines mm_test mm_global)
-target_link_libraries(TestWeatherLines
-        mm_parser_lines
-        mm_test
-        mm_global
-        Qt6::Gui
-        Qt6::Test
-        Qt6::Widgets
-        coverage_config)
-set_target_properties(
-  TestWeatherLines PROPERTIES
-  CXX_STANDARD 20
-  CXX_STANDARD_REQUIRED ON
-  CXX_EXTENSIONS OFF
-  COMPILE_FLAGS "${WARNING_FLAGS}"
-)
-add_test(NAME TestWeatherLines COMMAND TestWeatherLines)
-
-# The objects in the room, and the replies to container commands
-set(TestRoomContents_SRCS
-    TestRoomContents.cpp
-    )
-add_executable(TestRoomContents ${TestRoomContents_SRCS})
-add_dependencies(TestRoomContents mm_test mm_global)
-target_link_libraries(TestRoomContents
-        mm_parser_lines
-        mm_test
-        mm_global
-        Qt6::Gui
-        Qt6::Test
-        Qt6::Widgets
-        coverage_config)
-set_target_properties(
-  TestRoomContents PROPERTIES
-  CXX_STANDARD 20
-  CXX_STANDARD_REQUIRED ON
-  CXX_EXTENSIONS OFF
-  COMPILE_FLAGS "${WARNING_FLAGS}"
-)
-add_test(NAME TestRoomContents COMMAND TestRoomContents)
-
-# What the player wears and carries, and the replies that change it
-set(TestItemLines_SRCS
-    TestItemLines.cpp
-    )
-add_executable(TestItemLines ${TestItemLines_SRCS})
-add_dependencies(TestItemLines mm_test mm_global)
-target_link_libraries(TestItemLines
-        mm_parser_lines
-        mm_test
-        mm_global
-        Qt6::Gui
-        Qt6::Test
-        Qt6::Widgets
-        coverage_config)
-set_target_properties(
-  TestItemLines PROPERTIES
-  CXX_STANDARD 20
-  CXX_STANDARD_REQUIRED ON
-  CXX_EXTENSIONS OFF
-  COMPILE_FLAGS "${WARNING_FLAGS}"
-)
-add_test(NAME TestItemLines COMMAND TestItemLines)
-
-# MUME's XML vocabulary
-set(xml_SRCS
-    )
-set(TestXmlElements_SRCS TestXmlElements.cpp)
-add_executable(TestXmlElements ${TestXmlElements_SRCS} ${xml_SRCS})
-add_dependencies(TestXmlElements mm_test mm_global)
-target_link_libraries(TestXmlElements
-        mm_parser_lines
-        mm_test
-        mm_global
-        Qt6::Gui
-        Qt6::Test
-        Qt6::Widgets
-        coverage_config)
-set_target_properties(
-  TestXmlElements PROPERTIES
-  CXX_STANDARD 20
-  CXX_STANDARD_REQUIRED ON
-  CXX_EXTENSIONS OFF
-  COMPILE_FLAGS "${WARNING_FLAGS}"
-)
-add_test(NAME TestXmlElements COMMAND TestXmlElements)
 
 # Frontend protocol
 if(WITH_FRONTEND)
@@ -665,6 +302,30 @@ if(WITH_FRONTEND)
       COMPILE_FLAGS "${WARNING_FLAGS}"
     )
     add_test(NAME TestCommandRunner COMMAND TestCommandRunner)
+
+    # The trade packages' JSON, from what mumetext's trade readers give
+    set(TestTradeMessages_SRCS
+        TestTradeMessages.cpp
+        TestTradeMessages.h
+        ../src/frontend/TradeMessages.cpp
+        ../src/frontend/TradeMessages.h
+        )
+    add_executable(TestTradeMessages ${TestTradeMessages_SRCS})
+    add_dependencies(TestTradeMessages mm_test mm_global)
+    target_link_libraries(TestTradeMessages
+            mm_parser_lines
+            mm_test
+            mm_global
+            Qt6::Test
+            coverage_config)
+    set_target_properties(
+      TestTradeMessages PROPERTIES
+      CXX_STANDARD 20
+      CXX_STANDARD_REQUIRED ON
+      CXX_EXTENSIONS OFF
+      COMPILE_FLAGS "${WARNING_FLAGS}"
+    )
+    add_test(NAME TestTradeMessages COMMAND TestTradeMessages)
 endif()
 
 # MapScroller is a plain, rendering-independent QObject (see

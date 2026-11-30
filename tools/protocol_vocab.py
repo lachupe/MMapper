@@ -23,14 +23,14 @@ OUT = ROOT / "src" / "frontend" / "protocol_vocab.json"
 
 # Enums whose strings go out on the wire (FrontendMessages.cpp serialises them with to_string_view()).
 ENUM_SOURCES = [
-    "src/parser/CombatLines.cpp",
-    "src/parser/CharFollowers.cpp",
-    "src/parser/ContainerLines.cpp",
-    "src/parser/RoomDoors.cpp",
-    "src/parser/WeatherLines.cpp",
-    "src/parser/ExitLooks.cpp",
-    "src/parser/ItemLines.cpp",
-    "src/parser/XmlElement.cpp",  # the categories; the tags come from XFOREACH_XML_TAG
+    "external/mume3d-libs/mumetext/src/mumetext/CombatLines.cpp",
+    "external/mume3d-libs/mumetext/src/mumetext/CharFollowers.cpp",
+    "external/mume3d-libs/mumetext/src/mumetext/ContainerLines.cpp",
+    "external/mume3d-libs/mumetext/src/mumetext/RoomDoors.cpp",
+    "external/mume3d-libs/mumetext/src/mumetext/WeatherLines.cpp",
+    "external/mume3d-libs/mumetext/src/mumetext/ExitLooks.cpp",
+    "external/mume3d-libs/mumetext/src/mumetext/ItemLines.cpp",
+    "external/mume3d-libs/mumetext/src/mumetext/XmlElement.cpp",  # the categories; the tags come from XFOREACH_XML_TAG
 ]
 
 
@@ -67,7 +67,7 @@ def replay_kinds():
 
 
 def xml_tags():
-    text = read("src/parser/XmlElement.h")
+    text = read("external/mume3d-libs/mumetext/src/mumetext/XmlElement.h")
     start = text.index("#define XFOREACH_XML_TAG")
     end = text.index("enum class", start)
     body = re.sub(r"/\*.*?\*/", "", text[start:end], flags=re.S).replace("\\\n", " ")
