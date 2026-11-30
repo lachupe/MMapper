@@ -1902,6 +1902,109 @@ void TestCombatLines::affectLibraryTest()
     }
 }
 
+void TestCombatLines::affectCommunityTest()
+{
+    // FEAT.419: the community timer table's lines (Khazdul's mumecockpit, lua/core/affects_data.lua).
+    const auto A = CombatKindEnum::AFFECT;
+    const auto UP = CombatPhaseEnum::UP;
+    const auto DOWN = CombatPhaseEnum::DOWN;
+    const auto RE = CombatPhaseEnum::REFRESH;
+    checkEvents({
+        {"Your awareness of evil is refreshed.", A, RE, "you", "", "detect evil"},
+        {"You sense the red in your vision disappear.", A, DOWN, "you", "", "detect evil"},
+        {"Your night vision is refreshed.", A, RE, "you", "", "night vision"},
+        {"You feel a renewed righteousness.", A, RE, "you", "", "protection from evil"},
+        {"You feel more exposed.", A, DOWN, "you", "", "shroud"},
+        {"You feel a pleasant warmth filling your limbs.", A, UP, "you", "", "miruvor"},
+        {"The warmth of the cordial slowly leaves your body.", A, DOWN, "you", "", "miruvor"},
+        {"You feel a surge of power.", A, UP, "you", "", "blood of sauron"},
+        {"An icy gust of wind makes you shiver with cold.", A, UP, "you", "", "chill touch"},
+        {"Your lungs seem to burst as a dark fog fills them.", A, UP, "you", "", "smother"},
+        {"You do not feel hungry anymore.", A, DOWN, "you", "", "hunger"},
+        {"You do not feel thirsty anymore.", A, DOWN, "you", "", "thirst"},
+        {"You are not thirsty anymore.", A, DOWN, "you", "", "thirst"},
+        {"You feel less thirsty.", A, DOWN, "you", "", "thirst"},
+        {"You are filled with anger!", A, UP, "you", "", "anger"},
+        {"Your focus sharpens as you share an enslaved shadow's sight.",
+         A,
+         UP,
+         "you",
+         "",
+         "shadow-link"},
+        {"Your focus sharpens as you share a dreadful warg's senses.",
+         A,
+         UP,
+         "you",
+         "",
+         "shadow-link"},
+        {"Your link to the wraith-world disappears.", A, DOWN, "you", "", "shadow-link"},
+        {"A spectral energy courses through your veins.", A, UP, "you", "", "spectral health"},
+        {"The spectral energy sustaining your health wanes.", A, DOWN, "you", "", "spectral health"},
+        {"Your burden is really heavy.", A, UP, "you", "", "heavy burden"},
+        {"Your burden is sheer torture.", A, UP, "you", "", "heavy burden"},
+        {"Your load feels light.", A, DOWN, "you", "", "heavy burden"},
+        {"Your burden is no longer all that heavy.", A, DOWN, "you", "", "heavy burden"},
+        {"As you remove the amulet, a cloud descends over your mind.", A, UP, "you", "", "torpor"},
+        {"You feel much better now.", A, DOWN, "you", "", "torpor"},
+        {"As you drink from the murky river, a wave of exhaustion sweeps over you and you are cast "
+         "into a deep sleep.",
+         A,
+         UP,
+         "you",
+         "",
+         "dreaming"},
+        {"A deep fog recedes from your sleep, and you feel once again able to wake.",
+         A,
+         DOWN,
+         "you",
+         "",
+         "dreaming"},
+        {"The visions end abruptly and your mind reels from the shock.",
+         A,
+         DOWN,
+         "you",
+         "",
+         "dreaming"},
+        {"Tethel gently ties a blindfold over your eyes.", A, UP, "you", "", "blindfolded"},
+        {"Tethel removes your blindfold and helps you disembark.", A, DOWN, "you", "", "blindfolded"},
+        {"You feel your Master's strength join your own.", A, UP, "you", "", "shadow-veil"},
+        {"You feel your Master's strength refreshed.", A, RE, "you", "", "shadow-veil"},
+        {"Your Master's strength leaves you.", A, DOWN, "you", "", "shadow-veil"},
+        {"You feel comfortable.", A, UP, "you", "", "comfortable"},
+        {"You no longer feel comfortable.", A, DOWN, "you", "", "comfortable"},
+        {"You're starting to feel very comfortable.", A, UP, "you", "", "very comfortable"},
+        {"You no longer feel very comfortable.", A, DOWN, "you", "", "very comfortable"},
+        {"You feel slightly less comfortable.", A, DOWN, "you", "", "very comfortable"},
+        {"You feel a surge of energy as you gain a second wind.", A, UP, "you", "", "second wind"},
+        {"Your energy wanes as your second wind fades.", A, DOWN, "you", "", "second wind"},
+        {"As you drink the tea, your muscles begin to quiver and twitch.", A, UP, "you", "", "haste"},
+        {"You feel less hasty.", A, DOWN, "you", "", "haste"},
+        {"You quaff the potion and a pounding fills your head, but it is soon replaced with calm, "
+         "sharp focus.",
+         A,
+         UP,
+         "you",
+         "",
+         "heightened senses"},
+        {"Your new-found clarity fades and is replaced by a slight headache.",
+         A,
+         DOWN,
+         "you",
+         "",
+         "heightened senses"},
+        {"You are surrounded by a murky aura.", A, UP, "you", "", "dark aura"},
+        {"The dark aura surrounding you fades.", A, DOWN, "you", "", "dark aura"},
+    });
+
+    // Not taken: ambiguous or contested lines, and lines only alike, stay no event.
+    for (const char *const line : {"Your eyes tingle.",
+                                   "A warm feeling runs through your body.",
+                                   "You are full.",
+                                   "Your burden is really heavy, said Gondrian."}) {
+        QVERIFY2(!parseCombatLine(QString::fromUtf8(line)).has_value(), line);
+    }
+}
+
 void TestCombatLines::harmfulConditionTest()
 {
     const auto C = CombatKindEnum::CONDITION;
