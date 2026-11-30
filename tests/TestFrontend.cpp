@@ -3,10 +3,9 @@
 
 #include "TestFrontend.h"
 
-#include "../src/frontend/FrontendJson.h"
+#include "../src/frontend/FrontendHostRoom.h"
 #include "../src/frontend/FrontendLoginMemory.h"
 #include "../src/frontend/FrontendMapIdentity.h"
-#include "../src/frontend/FrontendMessages.h"
 #include "../src/frontend/FrontendRenderPause.h"
 #include "../src/frontend/ImportantLog.h"
 #include "../src/global/HideQDebug.h"
@@ -20,6 +19,8 @@
 #include "../src/map/coordinate.h"
 #include "../src/map/mmapper2room.h"
 #include "../src/map/roomid.h"
+#include "mumeproto/FrontendJson.h"
+#include "mumeproto/FrontendMessages.h"
 #include "mumeproto/FrontendReplayCache.h"
 #include "mumeproto/FrontendReplayPolicy.h"
 #include "mumeproto/FrontendReplayState.h"
@@ -118,6 +119,12 @@ NODISCARD Map makeOneRoomMap(const ServerRoomId serverId)
 
     ProgressCounter pc;
     return Map::fromRooms(pc, {room}, {}).modified;
+}
+
+/// MMapper.Map.Position for a room of the map, as this build's host gives it (FrontendHostRoom).
+NODISCARD GmcpMessage mapPosition(const RoomHandle &room)
+{
+    return frontend_messages::makeMapPosition(frontend_host::hostRoom(room));
 }
 
 } // namespace
@@ -735,7 +742,7 @@ void TestFrontend::mapPositionTest()
     const RoomHandle room = map.findRoomHandle(ExternalRoomId{1});
     QVERIFY(room.exists());
 
-    const GmcpMessage msg = frontend_messages::makeMapPosition(room);
+    const GmcpMessage msg = mapPosition(room);
     QCOMPARE(msg.getName().toQByteArray(), QByteArray("MMapper.Map.Position"));
 
     const QJsonObject obj = payloadOf(msg);
@@ -770,7 +777,7 @@ void TestFrontend::mapPositionWithoutServerIdTest()
     const RoomHandle room = map.findRoomHandle(ExternalRoomId{1});
     QVERIFY(room.exists());
 
-    const QJsonObject obj = payloadOf(frontend_messages::makeMapPosition(room));
+    const QJsonObject obj = payloadOf(mapPosition(room));
     QVERIFY(!obj.contains("serverId"));
     QCOMPARE(obj["externalId"].toInteger(), static_cast<qint64>(1));
 
@@ -1152,7 +1159,8 @@ void TestFrontend::groundStateTest()
     const RoomHandle room = map.findRoomHandle(ExternalRoomId{1});
     QVERIFY(room.exists());
 
-    const GmcpMessage msg = frontend_messages::makeGroundState(ground, &room);
+    const GmcpMessage msg = frontend_messages::makeGroundState(ground,
+                                                               frontend_host::hostRoom(room));
     QCOMPARE(msg.getName().toQString(), QStringLiteral("MMapper.Weather.Ground"));
     QCOMPARE(msg.getType(), GmcpMessageTypeEnum::MMAPPER_WEATHER_GROUND);
     const QJsonObject obj = payloadOf(msg);
@@ -1167,7 +1175,7 @@ void TestFrontend::groundStateTest()
 
     // Without a current room there is nothing to name.
     const QJsonObject nowhere = payloadOf(
-        frontend_messages::makeGroundState(GroundState{}, nullptr));
+        frontend_messages::makeGroundState(GroundState{}, std::nullopt));
     QVERIFY(!nowhere.contains("room"));
     QCOMPARE(nowhere["snow"].toString(), QStringLiteral("none"));
     QCOMPARE(nowhere["entered"].toBool(), false);
@@ -1200,7 +1208,8 @@ void TestFrontend::roomContentsTest()
     const RoomHandle room = map.findRoomHandle(ExternalRoomId{1});
     QVERIFY(room.exists());
 
-    const GmcpMessage msg = frontend_messages::makeRoomContents(contents, &room);
+    const GmcpMessage msg = frontend_messages::makeRoomContents(contents,
+                                                                frontend_host::hostRoom(room));
     // The whole frame, as the spec shows it and mume3d's tests/room_contents_smoke.gd feeds it.
     QCOMPARE(msg.toRawBytes(),
              QByteArray(
@@ -1247,7 +1256,8 @@ void TestFrontend::roomContentsTest()
     QCOMPARE(second["state"].toObject()["known"].toInteger(), static_cast<qint64>(0));
 
     // Without a current room there is nothing to name.
-    const QJsonObject nowhere = payloadOf(frontend_messages::makeRoomContents(contents, nullptr));
+    const QJsonObject nowhere = payloadOf(
+        frontend_messages::makeRoomContents(contents, std::nullopt));
     QVERIFY(!nowhere.contains("serverId"));
     QVERIFY(!nowhere.contains("externalId"));
 
@@ -3390,13 +3400,21 @@ void TestFrontend::mapPositionRidableTest()
     ProgressCounter pc;
     const Map map = Map::fromRooms(pc, {stable, field, hall, cellar}, {}).modified;
 
-    const GmcpMessage msg = frontend_messages::makeMapPosition(
-        map.findRoomHandle(ExternalRoomId{1}));
+    const GmcpMessage msg = mapPosition(map.findRoomHandle(ExternalRoomId{1}));
     const QJsonObject obj = payloadOf(msg);
     QCOMPARE(obj["ridable"], QJsonValue{true});
     const QJsonObject exits = obj["exits"].toObject();
+    // Every exit the room has (FEAT.423 5c: one Map.Position): west leads to no room of the map,
+    // so nothing is known of where it goes.
     QCOMPARE(exits.keys(),
-             (QStringList{QStringLiteral("d"), QStringLiteral("e"), QStringLiteral("n")}));
+             (QStringList{QStringLiteral("d"),
+                          QStringLiteral("e"),
+                          QStringLiteral("n"),
+                          QStringLiteral("w")}));
+    QVERIFY(exits["w"].toObject().isEmpty());
+    // The hidden door is told as MUME tells it, `hidden`; never its name.
+    QCOMPARE(exits["e"].toObject()["hidden"], QJsonValue{true});
+    QVERIFY(!exits["n"].toObject().contains("hidden"));
     QCOMPARE(exits["n"].toObject()["ridable"], QJsonValue{true});
     QCOMPARE(exits["n"].toObject()["externalId"].toInteger(), 2);
     QCOMPARE(exits["n"].toObject()["serverId"].toInteger(), 222);
@@ -3408,19 +3426,16 @@ void TestFrontend::mapPositionRidableTest()
     QVERIFY(exits["d"].toObject()["ridable"].isNull());
     QVERIFY(!msg.toRawBytes().contains("secretpanel"));
 
-    const QJsonObject inHall = payloadOf(
-        frontend_messages::makeMapPosition(map.findRoomHandle(ExternalRoomId{3})));
+    const QJsonObject inHall = payloadOf(mapPosition(map.findRoomHandle(ExternalRoomId{3})));
     QCOMPARE(inHall["ridable"], QJsonValue{false});
     QCOMPARE(inHall["exits"].toObject()["w"].toObject()["ridable"], QJsonValue{true});
-    const QJsonObject inCellar = payloadOf(
-        frontend_messages::makeMapPosition(map.findRoomHandle(ExternalRoomId{4})));
+    const QJsonObject inCellar = payloadOf(mapPosition(map.findRoomHandle(ExternalRoomId{4})));
     QVERIFY(inCellar.contains("ridable"));
     QVERIFY(inCellar["ridable"].isNull());
 
     // A room with no exits has an empty `exits`, and what the map does not say is null.
     const Map lone = makeOneRoomMap(ServerRoomId{812345});
-    const QJsonObject alone = payloadOf(
-        frontend_messages::makeMapPosition(lone.findRoomHandle(ExternalRoomId{1})));
+    const QJsonObject alone = payloadOf(mapPosition(lone.findRoomHandle(ExternalRoomId{1})));
     QVERIFY(alone["exits"].toObject().isEmpty());
     QVERIFY(alone["ridable"].isNull());
 }
@@ -3711,7 +3726,7 @@ void TestFrontend::itemObservationMetadataTest()
     RoomContentsSnapshot room;
     room.snapshotId = QStringLiteral("room-a");
     room.objects.emplace_back();
-    const auto ground = payloadOf(frontend_messages::makeRoomContents(room, nullptr));
+    const auto ground = payloadOf(frontend_messages::makeRoomContents(room, std::nullopt));
     const auto object = ground["objects"].toArray()[0].toObject();
     QVERIFY(object["selector"].isNull());
     QCOMPARE(object["targetEvidence"].toString(), QStringLiteral("display-order-unverified"));
@@ -3743,11 +3758,6 @@ NODISCARD QByteArray goldenText(const GmcpMessage &msg)
 
 } // namespace
 
-/// One frame per builder, as MMapper makes it today, kept in tests/golden/frontend/ and replayed
-/// by mume3d's tests/protocol_frames_smoke.gd into the readers. A builder that changes a field
-/// fails here until the folder is rewritten (MM_UPDATE_GOLDEN=1 ctest -R TestFrontend) and
-/// copied into mume3d's tests/fixtures/protocol_frames/, where the client test then shows what
-/// the reader makes of it.
 namespace {
 
 struct NODISCARD PackageName final
@@ -3967,51 +3977,25 @@ void TestFrontend::replayVoidTest()
     QVERIFY(told(state).empty());
 }
 
+/// The golden frames are mumeproto's (mume3d-libs mumeproto/tests/golden/frontend/, written by its
+/// TestFrontendFrames and copied into mume3d's tests/fixtures/protocol_frames/). What is this build's
+/// own is the room the frames name: MMapper.Map.Position, MMapper.Weather.Ground and
+/// MMapper.Room.Contents built from this build's host (FrontendHostRoom) must be the GUI-host cases.
 void TestFrontend::goldenFramesTest()
 {
     const Map map = makeOneRoomMap(ServerRoomId{812345});
     const RoomHandle room = map.findRoomHandle(ExternalRoomId{1});
     QVERIFY(room.exists());
+    const mumeproto::HostRoom host = frontend_host::hostRoom(room);
 
     std::vector<GmcpMessage> frames;
-
-    frontend_messages::MapIdentity arda;
-    arda.name = QStringLiteral("arda.mm2");
-    arda.rooms = 31000;
-    arda.generation = 7;
-    frames.push_back(frontend_messages::makeSessionState(true,
-                                                         arda,
-                                                         true,
-                                                         true,
-                                                         GameStateEnum::PLAYING,
-                                                         QStringLiteral("external")));
-    frames.push_back(frontend_messages::makeError("read-only", "nope"));
-    frames.push_back(frontend_messages::makeMapPosition(room));
-
-    XmlElement character;
-    character.tag = XmlTagEnum::CHARACTER;
-    character.name = "character";
-    character.text = QStringLiteral("A dirty uruk");
-    XmlElement hit;
-    hit.tag = XmlTagEnum::HIT;
-    hit.name = "hit";
-    hit.text = QStringLiteral("A dirty uruk barely slashes your body.");
-    hit.attributes.emplace_back("dir", "north");
-    hit.children.emplace_back(character);
-    frames.push_back(frontend_messages::makeXmlElement(hit));
-
-    frames.push_back(frontend_messages::makeCombatEvent(*parseCombatLine(
-        QStringLiteral("You pound the one-eyed orc's left arm extremely hard and shatter it."))));
-    frames.push_back(frontend_messages::makeTimeState(MumeMoment{3030, 8, 17, 15, 12},
-                                                      MumeClockPrecisionEnum::MINUTE));
-    frames.push_back(frontend_messages::makeWeatherEvent(
-        parseWeatherLine(QStringLiteral("You see some fog coming from the north."))));
+    frames.push_back(frontend_messages::makeMapPosition(host));
 
     GroundState ground;
     ground.snow = "lot";
     ground.frost = "very";
     ground.entered = true;
-    frames.push_back(frontend_messages::makeGroundState(ground, &room));
+    frames.push_back(frontend_messages::makeGroundState(ground, host));
 
     RoomContentsSnapshot contents;
     contents.roomKey = QStringLiteral("812345");
@@ -4025,72 +4009,14 @@ void TestFrontend::goldenFramesTest()
     chest.state.open = false;
     chest.state.known = 1790000000;
     contents.objects.push_back(chest);
-    frames.push_back(frontend_messages::makeRoomContents(contents, &room));
-
-    frames.push_back(frontend_messages::makeCharLevel(
-        *parseCharLevelLine(QStringLiteral("MMXP 56 45,370,716 1,029,284 271,013 0"))));
-    frames.push_back(
-        frontend_messages::makeCharWimpy(*parseWimpyLine(QStringLiteral("Wimpy set to: 120"))));
-    auto goldenConsider = *parseConsiderLine(QStringLiteral("You would need some luck!"));
-    goldenConsider.target = considerTarget(QStringLiteral("con orc"));
-    frames.push_back(frontend_messages::makeCharConsider(goldenConsider));
-    CharNeedsTracker golden;
-    QVERIFY(golden.receive(*parseNeedLine(QStringLiteral("You begin to feel hungry."))));
-    QVERIFY(golden.receive(*parseNeedLine(QStringLiteral("You drink the water."))));
-    frames.push_back(frontend_messages::makeCharNeeds(golden));
-    frames.push_back(frontend_messages::makeCharRefused(
-        *parseRefusedLine(QStringLiteral("Rest while fighting? Are you MAD?"))));
-    frames.push_back(frontend_messages::makeCommGroup(
-        *parseGroupTell(QStringLiteral("Gandalf tells the group 'all west'"))));
-    frames.push_back(frontend_messages::makeRoomSocial(
-        *parseSocialLine(QStringLiteral("The cityguard agrees with you."))));
-    frames.push_back(frontend_messages::makeRoomHandRaised(
-        *parseHandRaised(QStringLiteral("Tipp raises his hand."))));
-
-    ExitLookTracker looks;
-    looks.receiveRoom(1101);
-    looks.receiveCommand(QStringLiteral("l n"));
-    looks.receiveLine(QStringLiteral("The giant, thick wooden is open."), LineKindEnum::TEXT);
-    const auto doneLooks = looks.receivePrompt();
-    QCOMPARE(doneLooks.size(), size_t{1});
-    frames.push_back(frontend_messages::makeRoomLook(doneLooks[0]));
-
-    AccountChars list;
-    list.account = QStringLiteral("dmitry");
-    AccountChar porien;
-    porien.name = QStringLiteral("Porien");
-    list.chars.push_back(porien);
-    frames.push_back(frontend_messages::makeAccountChars(list));
-    AccountReply promptReply;
-    promptReply.kind = AccountReplyKindEnum::PROMPT;
-    promptReply.text = QStringLiteral("Account>");
-    frames.push_back(frontend_messages::makeAccountReply(promptReply));
+    frames.push_back(frontend_messages::makeRoomContents(contents, host));
 
     const QDir dir{QStringLiteral(MM_FRONTEND_GOLDEN_DIR)};
-    const bool update = qEnvironmentVariableIsSet("MM_UPDATE_GOLDEN");
-    QStringList written;
     for (const GmcpMessage &msg : frames) {
-        const QString file = msg.getName().toQString() + QStringLiteral(".json");
-        const QByteArray text = goldenText(msg);
-        written.append(file);
-        if (update) {
-            QVERIFY(dir.mkpath(QStringLiteral(".")));
-            QFile out{dir.filePath(file)};
-            QVERIFY2(out.open(QIODevice::WriteOnly | QIODevice::Truncate), qPrintable(file));
-            QCOMPARE(out.write(text), text.size());
-            continue;
-        }
+        const QString file = msg.getName().toQString() + QStringLiteral(".gui-host.json");
         QFile in{dir.filePath(file)};
         QVERIFY2(in.open(QIODevice::ReadOnly), qPrintable("missing golden frame " + file));
-        QVERIFY2(in.readAll() == text,
-                 qPrintable("golden frame " + file + " differs from its builder"));
-    }
-
-    // No frame in the folder without a builder here.
-    if (!update) {
-        written.sort();
-        QStringList kept = dir.entryList({QStringLiteral("*.json")}, QDir::Files, QDir::Name);
-        kept.sort();
-        QCOMPARE(kept, written);
+        QVERIFY2(in.readAll() == goldenText(msg),
+                 qPrintable("golden frame " + file + " differs from this build's host"));
     }
 }

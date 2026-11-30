@@ -11,7 +11,8 @@
 #include "../map/RoomHandle.h"
 #include "../mapdata/mapdata.h"
 #include "../proxy/connectionlistener.h"
-#include "FrontendMessages.h"
+#include "FrontendHostRoom.h"
+#include "mumeproto/FrontendMessages.h"
 #include "mumeproto/TradeMessages.h"
 #include "mumeproto/gameobserver.h"
 #include "mumeproto/mumeclock.h"
@@ -29,7 +30,6 @@
 #include <QHostAddress>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QUuid>
 #include <QWebSocket>
 #include <QWebSocketServer>
 
@@ -62,6 +62,7 @@ FrontendServer::FrontendServer(GameObserver &observer,
                {},
                mumeproto::hostTimerFactory<QTimer>()}
     , m_importantLog{[this](const GmcpMessage &msg) { publish(msg); }}
+    , m_publishers{observer, *this, *this, m_replay, mumeproto::hostTimerFactory<QTimer>()}
     , m_loginMemory{!NO_QTKEYCHAIN}
     , m_passwordConfig{std::make_unique<PasswordConfig>()}
 {
@@ -121,18 +122,11 @@ FrontendServer::FrontendServer(GameObserver &observer,
     m_mapIdentity.loaded(m_mapData.getCurrentMap(), m_mapData.getFileName());
     m_sessionStateTimer.setSingleShot(true);
     connect(&m_sessionStateTimer, &QTimer::timeout, this, &FrontendServer::publishSessionState);
-    // The bleeding ends when MUME has been quiet about it for a while: checked when that time
-    // comes (publishCharAffects() sets the timer), as well as at the player's next event.
-    m_bleedTimer.setSingleShot(true);
-    connect(&m_bleedTimer, &QTimer::timeout, this, [this]() {
-        if (m_charAffects.tick(QDateTime::currentSecsSinceEpoch())) {
-            publishCharAffects();
-        }
-    });
     connect(&m_mapData, &MapData::sig_onDataChanged, this, &FrontendServer::onMapChanged);
 
-    registerSessionHandlers();
-    registerPublishers();
+    // This build's own handlers first, so that they run before mumeproto's on the same signal.
+    registerOwnHandlers();
+    m_publishers.start();
 
     // Queued on purpose: the signal is emitted while the old session is still being torn
     // down, so the slot only actually frees up once the event loop has unwound.
@@ -366,13 +360,13 @@ void FrontendServer::releaseSession()
 GmcpMessage FrontendServer::sessionStateFor(const Client &client) const
 {
     return frontend_messages::makeSessionState(
-        m_upstreamConnected,
-        m_mapIdentity.get(),
-        m_echo,
+        m_publishers.upstreamConnected(),
+        mapIdentity(),
+        m_publishers.echo(),
         m_driver != nullptr && m_driver == client.socket,
         m_observer.getGameState(),
         m_runner.viewerState(),
-        m_loginPrompt,
+        m_publishers.loginPrompt(),
         rememberedAccountName(getConfig().account.accountName,
                               getConfig().account.accountPassword,
                               getConfig().account.rememberLogin,
@@ -413,7 +407,7 @@ void FrontendServer::handleInput(Client &client, const GmcpMessage &msg)
     m_runner.beforePlayerLine(optText.value());
     // At MUME's own login prompts, and only while the frontend asked for it, the answer is held
     // for remembering (LoginMemory); never logged, never published.
-    m_loginMemory.noteSent(m_loginPrompt.kind, optText.value());
+    m_loginMemory.noteSent(m_publishers.loginPrompt().kind, optText.value());
     m_session.sendLine(optText.value());
 }
 
@@ -516,8 +510,8 @@ CommandRunner::Context FrontendServer::tradeContext() const
 {
     CommandRunner::Context context;
     context.driving = true;
-    context.connected = m_upstreamConnected;
-    context.echo = m_echo;
+    context.connected = m_publishers.upstreamConnected();
+    context.echo = m_publishers.echo();
     context.game = m_observer.getGameState();
     return context;
 }
@@ -645,26 +639,9 @@ void FrontendServer::replayTo(Client &client)
     // The Log's rules are state too.
     sendTo(client, m_importantLog.rulesMessage());
 
-    std::optional<GmcpMessage> position;
-    if (const auto optId = m_mapData.getCurrentRoomId()) {
-        if (const auto room = m_mapData.findRoomHandle(*optId)) {
-            position.emplace(frontend_messages::makeMapPosition(room));
-        }
-    }
     m_replay.replay([&client](const GmcpMessage &msg) { sendTo(client, msg); },
-                    position,
-                    m_upstreamConnected);
-}
-
-void FrontendServer::publishCharAffects()
-{
-    publish(frontend_messages::makeCharAffects(m_charAffects.affects()));
-    if (const auto endsAt = m_charAffects.bleedingEndsAt()) {
-        const int64_t wait = std::max<int64_t>(*endsAt - QDateTime::currentSecsSinceEpoch(), 0);
-        m_bleedTimer.start(static_cast<int>(wait * 1000 + 100));
-    } else {
-        m_bleedTimer.stop();
-    }
+                    m_publishers.currentPosition(),
+                    m_publishers.upstreamConnected());
 }
 
 void FrontendServer::publishSessionState()
@@ -714,111 +691,46 @@ void FrontendServer::onMapChanged()
 void FrontendServer::onPlayerMoved(const RoomId id)
 {
     if (const auto room = m_mapData.findRoomHandle(id)) {
-        publish(frontend_messages::makeMapPosition(room));
+        m_publishers.publishPosition(frontend_host::hostRoom(room));
     }
 }
 
-void FrontendServer::onGroundChanged(const GroundState &ground)
+std::optional<mumeproto::HostRoom> FrontendServer::currentRoom() const
 {
-    // GroundTracker reports at the prompt that ends a room display, and the path machine has
-    // moved the player by then (MumeXmlParser moves at the prompt before emitting its
-    // elements), so the current room is the one this ground was seen in.
-    std::optional<RoomHandle> room;
     if (const auto optId = m_mapData.getCurrentRoomId()) {
-        if (RoomHandle handle = m_mapData.findRoomHandle(*optId)) {
-            room.emplace(std::move(handle));
+        if (const auto room = m_mapData.findRoomHandle(*optId)) {
+            return frontend_host::hostRoom(room);
         }
     }
-    const GmcpMessage msg = frontend_messages::makeGroundState(ground,
-                                                               room.has_value() ? &*room : nullptr);
-    m_replay.hold(msg);
-    broadcast(msg);
+    return std::nullopt;
 }
 
-void FrontendServer::onRoomContents(const RoomContentsSnapshot &observed)
+std::optional<mumeproto::MapIdentity> FrontendServer::mapIdentity() const
 {
-    RoomContentsSnapshot contents = observed;
-    contents.snapshotId = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    if (contents.entered) {
-        m_replay.forgetContainers();
-    }
-    // Reported at the prompt that ends a room display, after the path machine has moved the
-    // player (see onGroundChanged), so the current room is the one these objects lie in.
-    std::optional<RoomHandle> room;
-    if (const auto optId = m_mapData.getCurrentRoomId()) {
-        if (RoomHandle handle = m_mapData.findRoomHandle(*optId)) {
-            room.emplace(std::move(handle));
-        }
-    }
-    const GmcpMessage msg = frontend_messages::makeRoomContents(contents,
-                                                                room.has_value() ? &*room : nullptr);
-    m_replay.hold(msg);
-    broadcast(msg);
+    return m_mapIdentity.get();
 }
 
-void FrontendServer::onItemBlock(const ItemBlock &observed)
+void FrontendServer::registerOwnHandlers()
 {
-    ItemBlock block = observed;
-    block.snapshotId = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    switch (block.kind) {
-    case ItemBlockKindEnum::EQUIPMENT: {
-        const GmcpMessage msg = frontend_messages::makeCharEquipment(block);
-        if (block.owner == QStringLiteral("you")) {
-            m_replay.hold(msg);
-        }
-        broadcast(msg);
-        break;
-    }
-    case ItemBlockKindEnum::INVENTORY: {
-        const GmcpMessage msg = frontend_messages::makeCharInventory(block);
-        if (!block.peek) {
-            m_replay.hold(msg);
-        }
-        broadcast(msg);
-        break;
-    }
-    case ItemBlockKindEnum::CONTAINER: {
-        const GmcpMessage msg = frontend_messages::makeCharContainer(block);
-        // Without an isolated query selector the header cannot distinguish identical pouches.
-        if (block.target.isEmpty()) {
-            m_replay.forgetContainers();
-        } else {
-            // A closed reply has no location: it replaces the previous open observation for
-            // this selector rather than leaving both to be replayed.
-            m_replay.holdContainer(block.target, msg);
-        }
-        broadcast(msg);
-        break;
-    }
-    }
+    GameObserver &o = m_observer;
+    // The Log's situation: race, hit points, group, who is in the room.
+    o.sig2_sentToUserGmcp.connect(m_lifetime, [this](const GmcpMessage &msg) {
+        m_importantLog.receiveGmcp(msg);
+    });
+    o.sig2_connected.connect(m_lifetime, [this]() {
+        // A login held for remembering was the last connection's; so was the Log's state.
+        m_loginMemory.reset();
+        m_importantLog.reset();
+    });
+    o.sig2_disconnected.connect(m_lifetime, [this]() { m_loginMemory.reset(); });
 }
 
-void FrontendServer::setClock(MumeClock &clock)
+void FrontendServer::publishTerminalHidden(const TerminalHidden &hidden)
 {
-    m_clock = &clock;
-}
-
-void FrontendServer::onClockTick(const MumeMoment &moment, const int64_t nowSecs)
-{
-    const MumeClockPrecisionEnum precision = (m_clock != nullptr) ? m_clock->getPrecision(nowSecs)
-                                                                  : MumeClockPrecisionEnum::UNSET;
-
-    // MUME minutes since its epoch; one passes every real second, so a frontend that was told
-    // the time `nowSecs - m_timeStateSentAt` seconds ago believes it is `expected` now.
-    const int64_t minutes = moment.toSeconds();
-    const int64_t expected = m_timeStateMinutes + (nowSecs - m_timeStateSentAt);
-    const bool setAgain = std::llabs(minutes - expected) > 1;
-    const bool changed = moment.hour != m_timeStateHour
-                         || static_cast<int>(precision) != m_timeStatePrecision;
-    if (m_replay.has(GmcpMessageTypeEnum::MMAPPER_TIME_STATE) && !setAgain && !changed) {
-        return;
+    const GmcpMessage msg = frontend_messages::makeTerminalHidden(hidden);
+    for (Client &client : m_clients) {
+        if (frontend_messages::wantsTerminalHidden(hidden, client.filter)) {
+            sendTo(client, msg);
+        }
     }
-
-    const GmcpMessage msg = frontend_messages::makeTimeState(moment, precision);
-    m_replay.hold(msg);
-    m_timeStateMinutes = minutes;
-    m_timeStateSentAt = nowSecs;
-    m_timeStateHour = moment.hour;
-    m_timeStatePrecision = static_cast<int>(precision);
-    broadcast(msg);
 }

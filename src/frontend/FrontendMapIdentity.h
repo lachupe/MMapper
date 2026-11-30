@@ -4,7 +4,7 @@
 
 #include "../global/macros.h"
 #include "../map/Map.h"
-#include "FrontendMessages.h"
+#include "mumeproto/FrontendMessages.h"
 
 #include <cstdint>
 #include <optional>

@@ -1,7 +1,0 @@
-{
-    "package": "MMapper.Account.Reply",
-    "payload": {
-        "kind": "prompt",
-        "text": "Account>"
-    }
-}

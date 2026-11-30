@@ -657,16 +657,12 @@ endif()
 
 if(WITH_FRONTEND)
     list(APPEND mmapper_SRCS
-        frontend/FrontendJson.h
+        frontend/FrontendHostRoom.cpp
+        frontend/FrontendHostRoom.h
         frontend/FrontendLoginMemory.cpp
         frontend/FrontendLoginMemory.h
         frontend/FrontendMapIdentity.cpp
         frontend/FrontendMapIdentity.h
-        frontend/FrontendMessagesRoom.cpp
-        frontend/FrontendMessagesSession.cpp
-        frontend/FrontendMessagesTime.cpp
-        frontend/FrontendMessages.h
-        frontend/FrontendPublishers.cpp
         frontend/FrontendRenderPause.h
         frontend/FrontendServer.cpp
         frontend/FrontendServer.h

@@ -1,7 +1,0 @@
-{
-    "package": "MMapper.Char.Needs",
-    "payload": {
-        "hungry": true,
-        "thirsty": false
-    }
-}
