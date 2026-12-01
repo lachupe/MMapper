@@ -8,7 +8,7 @@ Read from the sources, never typed twice:
   * each package's replay kind: the policy table in mumeproto's FrontendReplayPolicy.cpp;
   * each wire enum's strings: the to_string_view() tables in the parser sources.
 
-mume3d keeps a copy under data/protocol/ and tests its Protocol constants against it.
+Indemma keeps a copy under data/protocol/ and tests its Protocol constants against it.
 
   tools/protocol_vocab.py            rewrite src/frontend/protocol_vocab.json
   tools/protocol_vocab.py --check    exit 1 when the checked-in file is stale
@@ -23,14 +23,14 @@ OUT = ROOT / "src" / "frontend" / "protocol_vocab.json"
 
 # Enums whose strings go out on the wire (FrontendMessages.cpp serialises them with to_string_view()).
 ENUM_SOURCES = [
-    "external/mume3d-libs/mumetext/src/mumetext/CombatLines.cpp",
-    "external/mume3d-libs/mumetext/src/mumetext/CharFollowers.cpp",
-    "external/mume3d-libs/mumetext/src/mumetext/ContainerLines.cpp",
-    "external/mume3d-libs/mumetext/src/mumetext/RoomDoors.cpp",
-    "external/mume3d-libs/mumetext/src/mumetext/WeatherLines.cpp",
-    "external/mume3d-libs/mumetext/src/mumetext/ExitLooks.cpp",
-    "external/mume3d-libs/mumetext/src/mumetext/ItemLines.cpp",
-    "external/mume3d-libs/mumetext/src/mumetext/XmlElement.cpp",  # the categories; the tags come from XFOREACH_XML_TAG
+    "external/indemma-libs/mumetext/src/mumetext/CombatLines.cpp",
+    "external/indemma-libs/mumetext/src/mumetext/CharFollowers.cpp",
+    "external/indemma-libs/mumetext/src/mumetext/ContainerLines.cpp",
+    "external/indemma-libs/mumetext/src/mumetext/RoomDoors.cpp",
+    "external/indemma-libs/mumetext/src/mumetext/WeatherLines.cpp",
+    "external/indemma-libs/mumetext/src/mumetext/ExitLooks.cpp",
+    "external/indemma-libs/mumetext/src/mumetext/ItemLines.cpp",
+    "external/indemma-libs/mumetext/src/mumetext/XmlElement.cpp",  # the categories; the tags come from XFOREACH_XML_TAG
 ]
 
 
@@ -50,14 +50,14 @@ def x_macro(rel, table):
 # Rows of the table in FrontendReplayPolicy.cpp, and what each kind is called in the vocabulary.
 # SNAPSHOT and CONTAINER_LRU packages (the clock, ground, room contents, items) are held by
 # FrontendReplayState and replayed, but the vocabulary has called them "event" since it began and
-# mume3d keeps a copy of it: changing that is a separate step.
+# Indemma keeps a copy of it: changing that is a separate step.
 REPLAY_NAMES = {"EVENT": "event", "WHOLE": "whole", "MERGE_FIELDS": "merge-fields",
                 "KEYED_SET": "keyed-set", "SET_CHANGE": "set-change",
                 "SNAPSHOT": "event", "CONTAINER_LRU": "event"}
 
 
 def replay_kinds():
-    text = read("external/mume3d-libs/mumeproto/src/mumeproto/FrontendReplayPolicy.cpp")
+    text = read("external/indemma-libs/mumeproto/src/mumeproto/FrontendReplayPolicy.cpp")
     start = text.index("POLICIES[] = {")
     body = text[start:text.index("\n};\n", start)]
     kinds = {}
@@ -67,7 +67,7 @@ def replay_kinds():
 
 
 def xml_tags():
-    text = read("external/mume3d-libs/mumetext/src/mumetext/XmlElement.h")
+    text = read("external/indemma-libs/mumetext/src/mumetext/XmlElement.h")
     start = text.index("#define XFOREACH_XML_TAG")
     end = text.index("enum class", start)
     body = re.sub(r"/\*.*?\*/", "", text[start:end], flags=re.S).replace("\\\n", " ")
@@ -90,10 +90,10 @@ def enums():
 def build():
     kinds = replay_kinds()
     packages = []
-    for upper, camel, normalized, friendly in x_macro("external/mume3d-libs/mumeproto/src/mumeproto/GmcpMessage.h", "GMCP_MESSAGE_TYPE"):
+    for upper, camel, normalized, friendly in x_macro("external/indemma-libs/mumeproto/src/mumeproto/GmcpMessage.h", "GMCP_MESSAGE_TYPE"):
         packages.append({"name": friendly, "id": upper, "replay": kinds.get(upper, "event")})
     modules = [{"name": friendly, "id": upper}
-               for upper, _camel, _norm, friendly in x_macro("external/mume3d-libs/mumeproto/src/mumeproto/GmcpModule.h", "GMCP_MODULE_TYPE")]
+               for upper, _camel, _norm, friendly in x_macro("external/indemma-libs/mumeproto/src/mumeproto/GmcpModule.h", "GMCP_MODULE_TYPE")]
     return {
         "generated_by": "tools/protocol_vocab.py",
         "packages": sorted(packages, key=lambda p: p["name"]),

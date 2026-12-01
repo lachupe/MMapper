@@ -3,19 +3,19 @@
 Shared instructions for Codex, Claude and other coding agents. `CLAUDE.md` imports
 this file; tools without automatic instruction loading must read it explicitly.
 
-## This fork and the mume3d boundary
+## This fork and the Indemma boundary
 
 - This Qt/C++ MMapper fork publishes the frontend protocol consumed by the sibling
-  mume3d repository. Check the actual branch and dirty paths before work; the main
+  Indemma repository. Check the actual branch and dirty paths before work; the main
   development branch is `mume3d` (the default; `db/frontend-protocol-impl` until
   2026-11-02). `origin` is upstream MUME/MMapper: never push there; the fork is the
   `lachupe` remote. `master` mirrors upstream's master, `exp/*` are the user's
   experiments, merged work branches are deleted and kept as `archive/*` tags.
 - MMapper owns the integer grid and room graph. Float layouts, local spaces and all
-  3D behavior belong in mume3d; publish derived hints rather than changing that split.
+  3D behavior belong in Indemma; publish derived hints rather than changing that split.
 - MUME parsing belongs here and reaches the client as `MMapper.*` packages. New
   packages need a client consumer, with a labelled stub when its use comes later.
-- The protocol contract is tracked in the mume3d repository at
+- The protocol contract is tracked in the Indemma repository at
   `docs/specs/mmapper_frontend_protocol_spec.md`. Locate that sibling checkout before
   editing the contract; the old parent-directory spec path is only a local symlink.
 - Read `BUILD.md`; use Ninja/Debug in `build/` and the Linux/ccache rules below.
@@ -29,7 +29,7 @@ this file; tools without automatic instruction loading must read it explicitly.
 ## Work, handoff and integration
 
 - Keep instructions provider independent. For substantial cross-repository work,
-  use the task/acceptance/handoff format in mume3d's `docs/agent-workflow.md` and
+  use the task/acceptance/handoff format in Indemma's `docs/agent-workflow.md` and
   `docs/tasks/TEMPLATE.md`. Preserve task IDs and record both repositories' SHAs.
 - A provider switch resumes from Git and a compact task record, not private memory
   or the previous chat. Record scope, owned paths, next action and validation/logs.
@@ -41,9 +41,9 @@ this file; tools without automatic instruction loading must read it explicitly.
   (the user's 2026-10-09 rule covering both repositories). Workers commit/push their
   own branches and hand off branch/SHA plus build/test evidence. The integrator role
   may use either provider; no permanent coordinator conversation is required.
-- Changes here also need an outcome/reason in mume3d's integrated changelog. Workers
+- Changes here also need an outcome/reason in Indemma's integrated changelog. Workers
   put proposed text and unverified parts in their commit/task; only the integrator
-  edits `CHANGELOG.md`. Do not apply mume3d's Godot quick gate as a C++ build check.
+  edits `CHANGELOG.md`. Do not apply Indemma's Godot quick gate as a C++ build check.
 
 ## Mandatory Build Guidelines
 

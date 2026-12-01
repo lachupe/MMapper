@@ -2,13 +2,13 @@
 
 MUME gives no durations. MMapper tracks the effects on the player's character from the
 lines each effect produces when it goes up, comes down or is refreshed, and sets the list
-right with every `stat`. The table is `g_affectLines[]` in `external/mume3d-libs/mumetext/src/mumetext/CombatLines.cpp`
+right with every `stat`. The table is `g_affectLines[]` in `external/indemma-libs/mumetext/src/mumetext/CombatLines.cpp`
 (events: kind `affect` or `condition`, phase `up` / `down` / `refresh`, detail = effect);
-`CharAffectsTracker` in `external/mume3d-libs/mumetext/src/mumetext/CharAffects.cpp` keeps the list and
+`CharAffectsTracker` in `external/indemma-libs/mumetext/src/mumetext/CharAffects.cpp` keeps the list and
 `MMapper.Char.Affects` publishes it. Tests: `TestCombatLines::affectTest`,
 `affectLibraryTest`, `harmfulConditionTest`, and `TestFrontend` (tracker).
 
-Sources: the user's powwow patterns (`mume3d/data/combat/combat-powwow-patterns.tsv`),
+Sources: the user's powwow patterns (`indemma/data/combat/combat-powwow-patterns.tsv`),
 the old MMapper `spells.ini` (found at `~/data/dev/Branch/MMapper/build/src/spells.ini`,
 14 spells, all already in the table), and real lines from the powwow logs
 (`~/data/powwow/logs/archives`, 2005-2006; a log-wide scan compared the lines between

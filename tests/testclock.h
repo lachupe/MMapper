@@ -7,7 +7,7 @@
 #include <QObject>
 
 /// The GUI's own part of the clock: the strings of the clock widget. MumeClock and MumeMoment
-/// are mume3d-libs' (mumeproto), tested there (mumeproto/tests/TestClock).
+/// are indemma-libs' (mumeproto), tested there (mumeproto/tests/TestClock).
 class NODISCARD_QOBJECT TestClock final : public QObject
 {
     Q_OBJECT

@@ -53,7 +53,7 @@ bool isMMapperBeta()
 
 namespace {
 
-// The fixed test vector. The mume3d client computes the same function in GDScript and checks it
+// The fixed test vector. The Indemma client computes the same function in GDScript and checks it
 // against the same vector. Computed independently of MMapper with:
 //
 //   printf 'The Prancing Pony\nThe common room of the inn is warm and smoky, and a fire burns in the hearth.\nPipe-smoke hangs under the low beams.\n\nINDOORS\nE,N,S,U\nA Private Parlour\nThe Kitchen\nMain Street\n' | sha256sum
@@ -250,7 +250,7 @@ NODISCARD std::map<QString, XmlRoom> readRooms(const QByteArray &xml)
 }
 
 /// The fingerprint of an exported room worked out from the export alone, without MMapper's
-/// code: what the mume3d client does in GDScript.
+/// code: what the Indemma client does in GDScript.
 NODISCARD QString fingerprintFromExport(const XmlRoom &room, const std::map<QString, XmlRoom> &rooms)
 {
     static const std::map<QString, QString> letters{{"north", "N"},
@@ -454,7 +454,7 @@ void TestMapStorage::xmlRoundTripTest()
     QCOMPARE(stillLoaded->rooms.size(), map.getRoomsCount());
 }
 
-/// The rooms mume3d's tests/fixtures/room_keys.json holds (copied to tests/golden/room_keys.json), each with the
+/// The rooms Indemma's tests/fixtures/room_keys.json holds (copied to tests/golden/room_keys.json), each with the
 /// fingerprint its Python (tools/bake/keys.py) and GDScript (MapCatalogue) sides expect: exit shapes of every kind,
 /// among them one marked NO_EXIT, one to no room and one to several. Where that file changes, copy it here.
 void TestMapStorage::fingerprintFixtureTest()

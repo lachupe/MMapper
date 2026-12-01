@@ -71,7 +71,7 @@ target_link_libraries(mm_test
     coverage_config
 )
 
-# The parser's line readers are mumetext's (mume3d-libs); their own tests are there.
+# The parser's line readers are mumetext's (indemma-libs); their own tests are there.
 add_library(mm_parser_lines INTERFACE)
 target_link_libraries(mm_parser_lines INTERFACE mumetext)
 
@@ -200,13 +200,13 @@ if(WITH_FRONTEND)
       CXX_EXTENSIONS OFF
       COMPILE_FLAGS "${WARNING_FLAGS}"
     )
-    # mumeproto's golden frames (mume3d-libs): TestFrontend::goldenFramesTest checks the GUI-host
+    # mumeproto's golden frames (indemma-libs): TestFrontend::goldenFramesTest checks the GUI-host
     # cases against this build's host.
     target_compile_definitions(TestFrontend PRIVATE
-        MM_FRONTEND_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../external/mume3d-libs/mumeproto/tests/golden/frontend")
+        MM_FRONTEND_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../external/indemma-libs/mumeproto/tests/golden/frontend")
     add_test(NAME TestFrontend COMMAND TestFrontend)
 
-    # The vocabulary file mume3d copies must match the sources it is read from.
+    # The vocabulary file Indemma copies must match the sources it is read from.
     find_package(Python3 QUIET COMPONENTS Interpreter)
     if(Python3_Interpreter_FOUND)
         add_test(NAME ProtocolVocab
@@ -377,7 +377,7 @@ if(MMAPPER_IS_DEBUG AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     # saves from a MapData.
     target_compile_options(TestMapStorage PRIVATE -fno-sanitize=vptr)
 endif()
-# The rooms of mume3d's tests/fixtures/room_keys.json, copied here (fingerprintFixtureTest).
+# The rooms of Indemma's tests/fixtures/room_keys.json, copied here (fingerprintFixtureTest).
 target_compile_definitions(TestMapStorage PRIVATE
         MM_ROOM_KEYS_FIXTURE="${CMAKE_CURRENT_SOURCE_DIR}/golden/room_keys.json")
 add_test(NAME TestMapStorage COMMAND TestMapStorage)

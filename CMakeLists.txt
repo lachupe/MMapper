@@ -539,17 +539,17 @@ if(NOT WITH_UPDATER)
     add_definitions(/DMMAPPER_NO_UPDATER)
 endif()
 
-# mume3d-libs (git submodule): MUME's line readers (mumetext) and the frontend protocol's shared
+# indemma-libs (git submodule): MUME's line readers (mumetext) and the frontend protocol's shared
 # part (mumeproto: the game observer, the MUME clock, GmcpMessage, the trade runner, the replay,
-# subscriptions and the builders both builds share), shared with mume3d's own core.
-# Its tests run in mume3d-libs itself. Added after the compile definitions above (_GLIBCXX_DEBUG
+# subscriptions and the builders both builds share), shared with Indemma's own core.
+# Its tests run in indemma-libs itself. Added after the compile definitions above (_GLIBCXX_DEBUG
 # in Debug), so that it is built with the same standard library as MMapper. mumeproto is built on
 # MMapper's own foundation (src/global, src/map: mm_global, mm_map).
-set(MUME3D_LIBS_CORE OFF)
-set(MUME3D_LIBS_TESTS OFF)
+set(INDEMMA_LIBS_CORE OFF)
+set(INDEMMA_LIBS_TESTS OFF)
 set(MUMEPROTO_HOST_DIR ${CMAKE_CURRENT_SOURCE_DIR}/src)
 set(MUMEPROTO_HOST_LIBS mm_global mm_map)
-add_subdirectory(external/mume3d-libs EXCLUDE_FROM_ALL)
+add_subdirectory(external/indemma-libs EXCLUDE_FROM_ALL)
 
 add_subdirectory(src)
 add_subdirectory(appdata)
