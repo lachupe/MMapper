@@ -28,6 +28,7 @@
 #include "mumeproto/GmcpMessage.h"
 #include "mumeproto/GmcpModule.h"
 #include "mumeproto/ImportantLog.h"
+#include "mumeproto/LinkPing.h"
 #include "mumeproto/gameobserver.h"
 #include "mumetext/AccountLines.h"
 #include "mumetext/CharAffects.h"
@@ -58,6 +59,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QTemporaryDir>
+#include <QTimer>
 #include <QtTest/QtTest>
 
 namespace {
@@ -3891,4 +3893,52 @@ void TestFrontend::goldenFramesTest()
         QVERIFY2(in.readAll() == goldenText(msg),
                  qPrintable("golden frame " + file + " differs from this build's host"));
     }
+}
+
+void TestFrontend::linkPingTest()
+{
+    // MMapper.Input.Ping as the GUI wires it (ConnectionListener's LinkPing on a QTimer, sent
+    // through the Proxy, published by FrontendServer): one Core.Ping toward MUME, MUME's answer
+    // taken (not relayed to the player's client) and published as MMapper.Link.Ping, nothing more
+    // while one is out, and a lost ping after the wait (Indemma FEAT.466).
+    QVERIFY(GmcpMessage::fromRawBytes("MMapper.Input.Ping {}").isMMapperInputPing());
+    QCOMPARE(GmcpModule{"MMapper.Link 1"}.getType(), GmcpModuleTypeEnum::MMAPPER_LINK);
+    QVERIFY(GmcpModule{"MMapper.Link 1"}.isSupported()); // never asked of MUME
+
+    int64_t now = 5000;
+    std::vector<QByteArray> toMud;
+    std::vector<QByteArray> toFrontends;
+    mumeproto::LinkPing ping{mumeproto::hostTimerFactory<QTimer>(), [&now]() { return now; }};
+    ping.setSendToMud([&toMud](const GmcpMessage &msg) {
+        toMud.push_back(msg.toRawBytes());
+        return true;
+    });
+    ping.setPublish(
+        [&toFrontends](const GmcpMessage &msg) { toFrontends.push_back(msg.toRawBytes()); });
+
+    ping.request();
+    QCOMPARE(toMud, (std::vector<QByteArray>{"Core.Ping"}));
+    ping.request(); // one is out: nothing sent, its answer will come
+    QCOMPARE(toMud.size(), size_t{1});
+
+    now += 64;
+    // Proxy: MUME's Core.Ping answers ours, so it is not relayed to the player's client.
+    QVERIFY(ping.claimAnswer());
+    QCOMPARE(toFrontends, (std::vector<QByteArray>{R"(MMapper.Link.Ping {"rttMs":64})"}));
+
+    // The player's own Core.Ping and its answer go on as before.
+    ping.noteUserPing();
+    QVERIFY(!ping.claimAnswer());
+    QCOMPARE(toFrontends.size(), size_t{1});
+
+    // No answer: lost after the wait (shortened here from LinkPing::TIMEOUT_MS, 8 s).
+    ping.setTimeoutMs(50);
+    ping.request();
+    QCOMPARE(toMud.back(), QByteArray("Core.Ping 64"));
+    QTRY_COMPARE_WITH_TIMEOUT(toFrontends.size(), size_t{2}, 2000);
+    QCOMPARE(toFrontends.back(), QByteArray(R"(MMapper.Link.Ping {"lost":true})"));
+    QVERIFY(!ping.inFlight());
+    // Its late answer is still not the player's.
+    QVERIFY(ping.claimAnswer());
+    QCOMPARE(toFrontends.size(), size_t{2});
 }

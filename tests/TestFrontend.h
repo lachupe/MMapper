@@ -80,4 +80,5 @@ private Q_SLOTS:
     static void replayScopesTest();
     static void replayVoidTest();
     static void goldenFramesTest();
+    static void linkPingTest();
 };

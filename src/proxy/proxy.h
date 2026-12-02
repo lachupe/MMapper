@@ -76,6 +76,8 @@ private:
     MapCanvas &m_mapCanvas;
     GameObserver &m_gameObserver;
     ProxyHost &m_host;
+    /// The session slot: its LinkPing takes MUME's answers to MMapper's own Core.Ping.
+    ConnectionListener &m_listener;
     std::unique_ptr<AbstractSocket> m_userSocket;
 
 private:
@@ -210,6 +212,13 @@ private:
 private:
     friend ProxyMudConnectionApi;
     NODISCARD bool isConnected() const;
+
+public:
+    /// Sends one GMCP message of MMapper's own to MUME (LinkPing's Core.Ping). False, and nothing
+    /// sent, while there is no connection to MUME with GMCP on.
+    NODISCARD bool sendOwnGmcpToMud(const GmcpMessage &msg);
+
+private:
     void connectToMud();
     void disconnectFromMud();
 

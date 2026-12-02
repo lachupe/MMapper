@@ -5,6 +5,7 @@
 // Author: Marek Krejza <krejza@gmail.com> (Caligor)
 // Author: Nils Schimmelmann <nschimme@gmail.com> (Jahara)
 
+#include "mumeproto/LinkPing.h"
 #include "mumeproto/gameobserver.h"
 
 #include <memory>
@@ -70,6 +71,9 @@ private:
     using ServerList = std::vector<QPointer<ConnectionListenerTcpServer>>;
     ServerList m_servers;
     QPointer<Proxy> m_proxy;
+    /// MMapper's own Core.Ping (MMapper.Input.Ping): it outlives each session's Proxy, which
+    /// hands it MUME's answers, and FrontendServer publishes what it measures.
+    mumeproto::LinkPing m_linkPing;
 
 public:
     explicit ConnectionListener(MapData &,
@@ -83,6 +87,9 @@ public:
                                 GameObserver &,
                                 QObject *parent);
     ~ConnectionListener() final;
+
+public:
+    NODISCARD mumeproto::LinkPing &linkPing() { return m_linkPing; }
 
 public:
     void listen();

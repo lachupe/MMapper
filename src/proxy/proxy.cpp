@@ -186,6 +186,7 @@ Proxy::Proxy(Badge<Proxy>,
     , m_mapCanvas(mca)
     , m_gameObserver(go)
     , m_host{::getProxyHost(listener)}
+    , m_listener{listener}
     , m_userSocket{std::move(userSocket)}
 {
     //
@@ -403,6 +404,10 @@ void Proxy::allocUserTelnet()
         }
         void virt_onRelayGmcpFromUserToMud(const GmcpMessage &gmcp) final
         {
+            if (gmcp.isCorePing()) {
+                // The player's own ping: its answer is the player's (LinkPing).
+                getProxy().m_listener.linkPing().noteUserPing();
+            }
             // forwarded (to mud)
             getMudTelnet().onGmcpToMud(gmcp);
         }
@@ -485,7 +490,12 @@ void Proxy::allocMudTelnet()
                                       || msg.isMumeClientCancelEdit() || msg.isMumeClientError()
                                       || msg.isMumeClientWrite() || msg.isMumeClientXml();
 
-            if (!isMumeClient) {
+            // MUME's answer to MMapper's own Core.Ping (MMapper.Input.Ping) is MMapper's: the
+            // player's client did not ask for it (Indemma FEAT.466).
+            const bool isOwnPingAnswer = msg.isCorePing()
+                                         && getProxy().m_listener.linkPing().claimAnswer();
+
+            if (!isMumeClient && !isOwnPingAnswer) {
                 // forwarded (to user)
                 getUserTelnet().onGmcpToUser(msg);
             }
@@ -759,6 +769,15 @@ void Proxy::gmcpToUser(const GmcpMessage &msg)
     getUserTelnet().onGmcpToUser(msg);
 }
 
+bool Proxy::sendOwnGmcpToMud(const GmcpMessage &msg)
+{
+    if (!isConnected() || !getMudTelnet().isGmcpOn()) {
+        return false;
+    }
+    getMudTelnet().onGmcpToMud(msg);
+    return true;
+}
+
 void Proxy::sendToMud(const QString &s)
 {
     // REVISIT: this bypasses game observer, but it also appears to be unused.
@@ -776,6 +795,9 @@ void Proxy::onMudConnected()
     m_serverState = ServerStateEnum::Connected;
 
     log("Connection to server established ...");
+
+    // Pings out on an earlier connection are never answered on this one.
+    m_listener.linkPing().reset();
 
     // Reset clock precision to its lowest level
     m_mumeClock.setPrecision(MumeClockPrecisionEnum::UNSET);

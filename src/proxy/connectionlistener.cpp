@@ -15,11 +15,13 @@
 #include "TcpSocket.h"
 #include "proxy.h"
 
+#include <chrono>
 #include <memory>
 #include <sstream>
 
 #include <QTcpSocket>
 #include <QThread>
+#include <QTimer>
 
 ConnectionListenerTcpServer::ConnectionListenerTcpServer(ConnectionListener *const parent)
     : QTcpServer(parent)
@@ -52,7 +54,17 @@ ConnectionListener::ConnectionListener(MapData &md,
     , m_timers{ct}
     , m_mapCanvas{mca}
     , m_gameOberver{go}
-{}
+    , m_linkPing{mumeproto::hostTimerFactory<QTimer>(), []() -> int64_t {
+                     using namespace std::chrono;
+                     return duration_cast<milliseconds>(steady_clock::now().time_since_epoch())
+                         .count();
+                 }}
+{
+    m_linkPing.setSendToMud([this](const GmcpMessage &msg) {
+        Proxy *const proxy = m_proxy;
+        return proxy != nullptr && proxy->sendOwnGmcpToMud(msg);
+    });
+}
 
 ConnectionListener::~ConnectionListener()
 {

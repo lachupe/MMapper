@@ -31,6 +31,7 @@
 #include <QHostAddress>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QPointer>
 #include <QWebSocket>
 #include <QWebSocketServer>
 
@@ -119,6 +120,14 @@ FrontendServer::FrontendServer(GameObserver &observer,
 
     // This build's own handlers first, so that they run before mumeproto's on the same signal.
     registerOwnHandlers();
+    // MMapper.Link.Ping: an event, for every frontend subscribed to MMapper.Link.
+    // The listener may outlive this server (MainWindow deletes it first, the core last).
+    m_listener.linkPing().setPublish(
+        [self = QPointer<FrontendServer>{this}](const GmcpMessage &msg) {
+            if (self != nullptr) {
+                self->broadcast(msg);
+            }
+        });
     m_publishers.start();
 
     // Queued on purpose: the signal is emitted while the old session is still being torn
@@ -290,6 +299,13 @@ void FrontendServer::onTextMessage(QWebSocket *const socket, const QString &fram
 
     if (msg.isMMapperInputQuiet()) {
         handleQuiet(*client, msg);
+        return;
+    }
+
+    if (msg.isMMapperInputPing()) {
+        // From any frontend, its payload ignored: Core.Ping goes to MUME unless one of ours is
+        // out, and MMapper.Link.Ping answers every frontend (LinkPing).
+        m_listener.linkPing().request();
         return;
     }
 
