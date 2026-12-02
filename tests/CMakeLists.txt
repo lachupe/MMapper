@@ -590,3 +590,17 @@ add_test(NAME TestClient COMMAND TestClient)
 # No absolute /home/<user> paths in committed sources and tests (ARCH.19).
 add_test(NAME NoAbsoluteHomePaths
     COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/.. -P ${CMAKE_CURRENT_SOURCE_DIR}/check_no_home_paths.cmake)
+
+# Every test runs on settings of its own, never the user's (Indemma FIX.718): the default QSettings live under
+# XDG_CONFIG_HOME on Linux, so a test reading getConfig() saw the user's MMapper2.conf (a set character encoding failed
+# TestClient::defaultCharacterEncodingIsUtf8 on a correct build) and a test writing it could change it. One folder in
+# the build tree, emptied by a setup fixture before the tests that need it, so no run depends on an earlier one.
+set(MMAPPER_TEST_CONFIG "${CMAKE_CURRENT_BINARY_DIR}/test-config")
+add_test(NAME TestConfigReset
+    COMMAND ${CMAKE_COMMAND} -E rm -rf "${MMAPPER_TEST_CONFIG}")
+set_tests_properties(TestConfigReset PROPERTIES FIXTURES_SETUP MMapperTestConfig)
+get_property(MMAPPER_ALL_TESTS DIRECTORY PROPERTY TESTS)
+list(REMOVE_ITEM MMAPPER_ALL_TESTS TestConfigReset)
+set_tests_properties(${MMAPPER_ALL_TESTS} PROPERTIES
+    ENVIRONMENT "XDG_CONFIG_HOME=${MMAPPER_TEST_CONFIG}"
+    FIXTURES_REQUIRED MMapperTestConfig)
