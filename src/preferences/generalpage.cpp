@@ -105,6 +105,23 @@ GeneralPage::GeneralPage(QWidget *parent)
         setConfig().connection.proxyConnectionStatus = ui->proxyConnectionStatusCheckBox->isChecked();
     });
 
+    // The frontend endpoint (Indemma and other frontend clients) listens on 127.0.0.1 only.
+    // MainWindow starts it once at startup, so a change here takes effect after a restart.
+    connect(ui->frontendEnabledCheckBox, &QCheckBox::stateChanged, this, [this]() {
+        const bool enabled = ui->frontendEnabledCheckBox->isChecked();
+        setConfig().connection.frontendEnabled = enabled;
+        ui->frontendPort->setEnabled(enabled);
+    });
+    connect(ui->frontendPort, QOverload<int>::of(&QSpinBox::valueChanged), this, [](const int value) {
+        setConfig().connection.frontendPort = static_cast<uint16_t>(value);
+    });
+#ifdef MMAPPER_NO_FRONTEND
+    ui->frontendEnabledCheckBox->setVisible(false);
+    ui->frontendPortLabel->setVisible(false);
+    ui->frontendPort->setVisible(false);
+    ui->frontendRestartLabel->setVisible(false);
+#endif
+
     connect(ui->configurationResetButton, &QAbstractButton::clicked, this, [this]() {
         auto *box = new QMessageBox(QMessageBox::Question,
                                     "MMapper Factory Reset",
@@ -335,6 +352,9 @@ void GeneralPage::slot_loadConfig()
     ui->uiFontScaleSpinBox->setValue(general.uiFontScale);
 
     ui->proxyConnectionStatusCheckBox->setChecked(connection.proxyConnectionStatus);
+    ui->frontendEnabledCheckBox->setChecked(connection.frontendEnabled);
+    ui->frontendPort->setValue(connection.frontendPort);
+    ui->frontendPort->setEnabled(connection.frontendEnabled);
 
     ui->resourceLineEdit->setText(config.canvas.resourcesDirectory);
 

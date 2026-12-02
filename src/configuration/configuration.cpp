@@ -677,7 +677,7 @@ void Configuration::ConnectionSettings::read(const QSettings &conf)
     proxyListensOnAnyInterface = conf.value(KEY_PROXY_LISTENS_ON_ANY_INTERFACE, false).toBool();
 
     static constexpr const int DEFAULT_FRONTEND_PORT = 4243;
-    frontendEnabled = conf.value(KEY_FRONTEND_ENABLED, false).toBool();
+    frontendEnabled = conf.value(KEY_FRONTEND_ENABLED, true).toBool();
     frontendPort = sanitizeUint16(conf.value(KEY_FRONTEND_PORT, DEFAULT_FRONTEND_PORT).toInt(),
                                   static_cast<uint16_t>(DEFAULT_FRONTEND_PORT));
 }

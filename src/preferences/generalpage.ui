@@ -262,6 +262,61 @@
         </property>
        </widget>
       </item>
+      <item row="4" column="0" colspan="3">
+       <widget class="QCheckBox" name="frontendEnabledCheckBox">
+        <property name="toolTip">
+         <string>Lets Indemma, or another frontend client, follow and drive this MMapper session. Accepts only local connections (127.0.0.1): nothing outside this computer can connect. Takes effect after restarting MMapper.</string>
+        </property>
+        <property name="text">
+         <string>Let Indemma (and other frontend clients) connect on this computer</string>
+        </property>
+       </widget>
+      </item>
+      <item row="5" column="0">
+       <widget class="QLabel" name="frontendPortLabel">
+        <property name="sizePolicy">
+         <sizepolicy hsizetype="Minimum" vsizetype="Preferred">
+          <horstretch>0</horstretch>
+          <verstretch>0</verstretch>
+         </sizepolicy>
+        </property>
+        <property name="text">
+         <string>Frontend port:</string>
+        </property>
+        <property name="buddy">
+         <cstring>frontendPort</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="5" column="1" colspan="2">
+       <widget class="QSpinBox" name="frontendPort">
+        <property name="toolTip">
+         <string>Port of the frontend endpoint (default 4243). Accepts only local connections (127.0.0.1). Takes effect after restarting MMapper.</string>
+        </property>
+        <property name="focusPolicy">
+         <enum>Qt::FocusPolicy::StrongFocus</enum>
+        </property>
+        <property name="minimum">
+         <number>1024</number>
+        </property>
+        <property name="maximum">
+         <number>65535</number>
+        </property>
+        <property name="value">
+         <number>4243</number>
+        </property>
+       </widget>
+      </item>
+      <item row="6" column="0" colspan="3">
+       <widget class="QLabel" name="frontendRestartLabel">
+        <property name="text">
+         <string>Frontend changes take effect after restarting MMapper.</string>
+        </property>
+        <property name="wordWrap">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
       <item row="0" column="1" colspan="2">
        <widget class="QSpinBox" name="localPort">
         <property name="focusPolicy">
@@ -500,6 +555,8 @@
   <tabstop>charsetComboBox</tabstop>
   <tabstop>proxyListensOnAnyInterfaceCheckBox</tabstop>
   <tabstop>proxyConnectionStatusCheckBox</tabstop>
+  <tabstop>frontendEnabledCheckBox</tabstop>
+  <tabstop>frontendPort</tabstop>
   <tabstop>autoLogin</tabstop>
   <tabstop>setPassword</tabstop>
   <tabstop>checkForUpdateCheckBox</tabstop>

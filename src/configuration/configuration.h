@@ -104,8 +104,8 @@ public:
         bool tlsEncryption = false;
         bool proxyConnectionStatus = false;
         bool proxyListensOnAnyInterface = false;
-        /// Read-only frontend protocol endpoint (loopback WebSocket); off by default.
-        bool frontendEnabled = false;
+        /// Frontend protocol endpoint (loopback WebSocket, 127.0.0.1 only); on by default.
+        bool frontendEnabled = true;
         uint16_t frontendPort = 0u;
 
     private:
