@@ -246,7 +246,8 @@ struct NODISCARD AbstractTelnet::ZstreamPimpl final
     explicit ZstreamPimpl();
     ~ZstreamPimpl();
 #endif
-    void reset();
+    /// False when zlib could not reset (its state was clobbered); never throws.
+    NODISCARD bool reset();
 };
 
 #ifndef MMAPPER_NO_ZLIB
@@ -271,13 +272,12 @@ AbstractTelnet::ZstreamPimpl::~ZstreamPimpl()
 }
 #endif
 
-void AbstractTelnet::ZstreamPimpl::reset()
+bool AbstractTelnet::ZstreamPimpl::reset()
 {
 #ifndef MMAPPER_NO_ZLIB
-    const int ret = inflateReset(&zstream);
-    if (ret != Z_OK) {
-        throw std::runtime_error("Could not reset zlib");
-    }
+    return inflateReset(&zstream) == Z_OK;
+#else
+    return false;
 #endif
 }
 
@@ -320,6 +320,8 @@ void AbstractTelnet::reset()
 
     assert(m_options.hisOptionState[OPT_COMPRESS2] == false);
     resetCompress();
+    m_compressFailed = false;
+    m_subnegOverflow = false;
 }
 
 void AbstractTelnet::submitOverTelnet(const QString &s, const bool goAhead)
@@ -584,7 +586,8 @@ void AbstractTelnet::processTelnetCommand(const AppendBuffer &command)
                 // these options are supported
                 if ((option == OPT_SUPPRESS_GA) || (option == OPT_STATUS)
                     || (option == OPT_TERMINAL_TYPE) || (option == OPT_NAWS) || (option == OPT_ECHO)
-                    || (option == OPT_CHARSET) || (option == OPT_COMPRESS2 && !NO_ZLIB)
+                    || (option == OPT_CHARSET)
+                    || (option == OPT_COMPRESS2 && !NO_ZLIB && !m_compressFailed)
                     || (option == OPT_GMCP) || (option == OPT_MSSP) || (option == OPT_LINEMODE)
                     || (option == OPT_EOR) || (option == OPT_NEW_ENVIRON)) {
                     sendTelnetOption(TN_DO, option);
@@ -701,7 +704,13 @@ void AbstractTelnet::processTelnetSubnegotiation(const AppendBuffer &payload)
     }
 
     // subnegotiation - we analyze and respond...
+    if (payload.isEmpty()) {
+        qWarning() << "Ignoring empty telnet subnegotiation";
+        return;
+    }
     const auto option = static_cast<uint8_t>(payload[0]);
+    // The subnegotiation's command (SEND, IS, REQUEST, ...), or -1 when the payload has none.
+    const int code = payload.length() >= 2 ? payload.unsigned_at(1) : -1;
     switch (option) {
     case OPT_STATUS:
         // see OPT_TERMINAL_TYPE for explanation why I'm doing this
@@ -710,7 +719,7 @@ void AbstractTelnet::processTelnetSubnegotiation(const AppendBuffer &payload)
             // own list of commands, we just ignore it (well, he shouldn't
             // send anything, as we do not request anything, but there are
             // so many servers out there, that you can never be sure...)
-            if (payload[1] == TNSB_SEND) {
+            if (code == TNSB_SEND) {
                 sendOptionStatus();
             }
         }
@@ -718,7 +727,7 @@ void AbstractTelnet::processTelnetSubnegotiation(const AppendBuffer &payload)
 
     case OPT_TERMINAL_TYPE:
         if (myOptionState[OPT_TERMINAL_TYPE] || hisOptionState[OPT_TERMINAL_TYPE]) {
-            switch (payload[1]) {
+            switch (code) {
             case TNSB_SEND:
                 // server wants us to send terminal type
                 sendTerminalType(m_termType);
@@ -734,7 +743,7 @@ void AbstractTelnet::processTelnetSubnegotiation(const AppendBuffer &payload)
 
     case OPT_CHARSET:
         if (hisOptionState[OPT_CHARSET] || myOptionState[OPT_CHARSET]) {
-            switch (payload[1]) {
+            switch (code) {
             case TNSB_REQUEST:
                 // MMapper does not support [TTABLE]
                 if (payload.length() >= 4 && payload[2] != char_consts::C_OPEN_BRACKET) {
@@ -787,17 +796,16 @@ void AbstractTelnet::processTelnetSubnegotiation(const AppendBuffer &payload)
                 // TODO: RFC 2066 states to stop queueing data
                 break;
             case TNSB_TTABLE_IS:
-                // We never request a [TTABLE] so this should not happen
-                abort();
-                /*NOTREACHED*/
+                // We never request a [TTABLE], so a server that sends one anyway is ignored.
+                qWarning() << "Ignoring unrequested CHARSET TTABLE-IS";
                 break;
             }
         }
         break;
 
     case OPT_COMPRESS2:
-        assert(!NO_ZLIB);
-        if (hisOptionState[OPT_COMPRESS2]) {
+        // Only after our DO COMPRESS2, which a build without zlib never sends.
+        if (hisOptionState[OPT_COMPRESS2] && !NO_ZLIB) {
             if (m_inflateTelnet) {
                 qWarning() << "Compression was already enabled";
                 break;
@@ -903,7 +911,9 @@ void AbstractTelnet::onReadInternal(const TelnetIacBytes &data)
         if (m_recvdCompress) {
             m_inflateTelnet = true;
             m_recvdCompress = false;
-            deref(m_zstream_pimpl).reset();
+            if (!deref(m_zstream_pimpl).reset()) {
+                abandonCompression("zlib could not reset");
+            }
 
             // Start inflating at the next position
             continue;
@@ -1008,9 +1018,13 @@ void AbstractTelnet::onReadInternal2(AppendBuffer &cleanData, const uint8_t c)
             // this is IAC, previous character was option payload
             state = TelnetStateEnum::SUBNEG_IAC;
             commandBuffer.append(c);
-        } else {
+        } else if (subnegBuffer.size() < MAX_SUBNEG_BYTES) {
             // option payload
             subnegBuffer.append(c);
+        } else {
+            // A subnegotiation that never ends: what is past the cap is dropped, and the
+            // whole of it is ignored at its IAC SE.
+            m_subnegOverflow = true;
         }
         break;
     case TelnetStateEnum::SUBNEG_IAC:
@@ -1028,7 +1042,12 @@ void AbstractTelnet::onReadInternal2(AppendBuffer &cleanData, const uint8_t c)
         // IAC SE - end of subcommand
         else if (c == TN_SE) {
             state = TelnetStateEnum::NORMAL;
-            processTelnetSubnegotiation(subnegBuffer);
+            if (std::exchange(m_subnegOverflow, false)) {
+                qWarning() << "Ignoring telnet subnegotiation larger than" << MAX_SUBNEG_BYTES
+                           << "bytes";
+            } else {
+                processTelnetSubnegotiation(subnegBuffer);
+            }
             commandBuffer.clear();
             subnegBuffer.clear();
         }
@@ -1063,7 +1082,11 @@ int AbstractTelnet::onReadInternalInflate(const char *const data,
                                           AppendBuffer &cleanData)
 {
 #ifdef MMAPPER_NO_ZLIB
-    abort();
+    (void) data;
+    (void) length;
+    (void) cleanData;
+    abandonCompression("this build has no zlib");
+    return 0;
 #else
     static constexpr const int CHUNK = 1024;
     alignas(64) char out[CHUNK];
@@ -1077,7 +1100,6 @@ int AbstractTelnet::onReadInternalInflate(const char *const data,
         stream.avail_out = CHUNK;
         stream.next_out = reinterpret_cast<Bytef *>(out);
         int ret = inflate(&stream, Z_SYNC_FLUSH);
-        assert(ret != Z_STREAM_ERROR); /* state not clobbered */
         if (ret == Z_DATA_ERROR) {
             ret = inflateSync(&stream);
         }
@@ -1085,7 +1107,12 @@ int AbstractTelnet::onReadInternalInflate(const char *const data,
         case Z_NEED_DICT:
         case Z_DATA_ERROR:
         case Z_MEM_ERROR:
-            throw std::runtime_error(stream.msg);
+        case Z_STREAM_ERROR:
+            // A corrupt or unreadable stream: compression ends for this connection and the
+            // rest of this chunk, which cannot be read, is dropped. stream.msg may be null
+            // (Z_NEED_DICT).
+            abandonCompression(stream.msg != nullptr ? stream.msg : "unreadable stream");
+            return 0;
         case Z_STREAM_END:
             /* clean up and return */
             m_inflateTelnet = false;
@@ -1112,6 +1139,21 @@ int AbstractTelnet::onReadInternalInflate(const char *const data,
 #endif
 }
 
+void AbstractTelnet::abandonCompression(const char *const why)
+{
+    // As the stream's own end does (Z_STREAM_END): stop inflating. Then refuse MCCP for the
+    // rest of this connection, so MUME goes on in plain text (IAC DONT COMPRESS2).
+    m_inflateTelnet = false;
+    m_recvdCompress = false;
+    m_compressFailed = true;
+    if (m_options.hisOptionState[OPT_COMPRESS2]) {
+        m_options.hisOptionState[OPT_COMPRESS2] = false;
+        sendTelnetOption(TN_DONT, OPT_COMPRESS2);
+    }
+    qWarning() << "MCCP2 stream could not be decompressed (" << why
+               << "); compression turned off for this connection";
+}
+
 void AbstractTelnet::resetCompress()
 {
     m_inflateTelnet = false;
@@ -1119,7 +1161,7 @@ void AbstractTelnet::resetCompress()
 
     // Should this be called here?
     if ((false)) {
-        deref(m_zstream_pimpl).reset();
+        std::ignore = deref(m_zstream_pimpl).reset();
     }
 }
 
