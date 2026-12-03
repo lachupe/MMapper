@@ -157,6 +157,7 @@ set(mmapper_SRCS
     global/JsonValue.h
     global/JsonValue.cpp
     global/LineUtils.cpp
+    global/IgnoredInput.h
     global/LineUtils.h
     global/MakeQPointer.h
     global/MmQtHandle.h

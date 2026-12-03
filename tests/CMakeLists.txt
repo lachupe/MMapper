@@ -149,8 +149,12 @@ add_test(NAME TestParser COMMAND TestParser)
 
 # Proxy
 set(proxy_SRCS
+    ../src/proxy/AbstractTelnet.cpp
+    ../src/proxy/AbstractTelnet.h
     ../src/proxy/GmcpUtils.cpp
     ../src/proxy/GmcpUtils.h
+    ../src/proxy/TextCodec.cpp
+    ../src/proxy/TextCodec.h
     ../src/proxy/telnetfilter.cpp
     ../src/proxy/telnetfilter.h
      )

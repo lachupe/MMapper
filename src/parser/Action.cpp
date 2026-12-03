@@ -43,3 +43,16 @@ void RegexAction::virt_match(const StringView input) const
         m_callback(input);
     }
 }
+
+void PrefixSuffixAction::virt_match(const StringView input) const
+{
+    if (!input.startsWith(m_prefix)) {
+        return;
+    }
+    for (const std::string &suffix : m_suffixes) {
+        if (input.length() > m_prefix.length() + suffix.length() && input.endsWith(suffix)) {
+            m_callback(input);
+            return;
+        }
+    }
+}
