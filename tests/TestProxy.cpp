@@ -3,15 +3,22 @@
 
 #include "TestProxy.h"
 
+#include "../src/global/IgnoredInput.h"
 #include "../src/global/TextUtils.h"
+#include "../src/proxy/AbstractTelnet.h"
 #include "../src/proxy/GmcpUtils.h"
 #include "../src/proxy/PromptNewlines.h"
 #include "../src/proxy/telnetfilter.h"
 #include "mumeproto/GmcpMessage.h"
 #include "mumeproto/GmcpModule.h"
 
+#include <QByteArray>
 #include <QDebug>
 #include <QtTest/QtTest>
+
+#ifndef MMAPPER_NO_ZLIB
+#include <zlib.h>
+#endif
 
 void TestProxy::escapeTest()
 {
@@ -123,6 +130,74 @@ void TestProxy::promptNewlinesTest()
 void TestProxy::telnetFilterTest()
 {
     test::test_telnetfilter();
+}
+
+namespace { // anonymous
+
+/// FIX.823 (Indemma ADR 0223): nothing MUME sends may abort or throw out of the telnet reader.
+class NODISCARD RobustTelnet final : public AbstractTelnet
+{
+public:
+    QByteArray sent;
+    QByteArray text;
+
+    RobustTelnet()
+        : AbstractTelnet(TextCodecStrategyEnum::FORCE_UTF_8, TelnetTermTypeBytes{"unknown"})
+    {}
+
+    void feed(const QByteArray &bytes) { onReadInternal(TelnetIacBytes{bytes}); }
+
+private:
+    void virt_sendRawData(const TelnetIacBytes &data) final { sent += data.getQByteArray(); }
+    void virt_sendToMapper(const RawBytes &data, bool) final { text += data.getQByteArray(); }
+};
+
+QByteArray bytesOf(std::initializer_list<unsigned char> list)
+{
+    QByteArray out;
+    for (const unsigned char c : list) {
+        out.append(static_cast<char>(c));
+    }
+    return out;
+}
+
+} // namespace
+
+void TestProxy::telnetRobustTest()
+{
+    constexpr unsigned char IAC = 255, WILL = 251, DONT = 254, SB = 250, SE = 240;
+    constexpr unsigned char CHARSET = 42, COMPRESS2 = 86, TTABLE_IS = 4;
+
+    {
+        // An unasked CHARSET TTABLE-IS used to abort().
+        RobustTelnet telnet;
+        const uint64_t before = ignored_input::count("telnet CHARSET TTABLE-IS");
+        telnet.feed(bytesOf({IAC, WILL, CHARSET}));
+        telnet.feed(bytesOf({IAC, SB, CHARSET, TTABLE_IS, 1, ';'}) + "UTF-8;8;1;"
+                    + bytesOf({IAC, SE}) + "still here\r\n");
+        QVERIFY(telnet.text.contains("still here"));
+        QCOMPARE(ignored_input::count("telnet CHARSET TTABLE-IS"), before + 1);
+    }
+#ifndef MMAPPER_NO_ZLIB
+    {
+        // A corrupt MCCP2 stream used to throw (or assert): compression is turned off instead.
+        RobustTelnet telnet;
+        const uint64_t before = ignored_input::count("telnet MCCP2 stream, compression turned off");
+        telnet.feed(bytesOf({IAC, WILL, COMPRESS2}));
+        telnet.sent.clear();
+        telnet.feed(bytesOf({IAC, SB, COMPRESS2, IAC, SE}) + QByteArray(64, '\x7f'));
+        QCOMPARE(ignored_input::count("telnet MCCP2 stream, compression turned off"), before + 1);
+        QVERIFY(telnet.sent.contains(bytesOf({IAC, DONT, COMPRESS2})));
+        telnet.feed("plain text\r\n");
+        QVERIFY(telnet.text.contains("plain text"));
+    }
+#endif
+    {
+        // An empty subnegotiation (IAC SB IAC SE) read payload[0] of nothing.
+        RobustTelnet telnet;
+        telnet.feed(bytesOf({IAC, SB, IAC, SE}) + "after\r\n");
+        QVERIFY(telnet.text.contains("after"));
+    }
 }
 
 QTEST_MAIN(TestProxy)
