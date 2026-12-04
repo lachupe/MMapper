@@ -7,7 +7,7 @@ This is [lachupe/MMapper](https://github.com/lachupe/MMapper), branch `mume3d`: 
 **frontend protocol** that [Indemma](https://github.com/lachupe/indemma), a 3D graphical client for MUME, talks to.
 MMapper keeps the connection to MUME, the parsing and the map, and publishes what it knows (session state, position,
 the character, the group, rooms, fights, shops and guilds) as `MMapper.*` packages over a local WebSocket
-(`src/frontend/`, port 4243 by default; off until "Frontend protocol enabled" is set). Indemma can be your only window,
+(`src/frontend/`, on by default, on this computer only, port 4243; Preferences › General turns it off). Indemma can be your only window,
 or run beside your usual client connected to the same MMapper. The protocol's spec lives in Indemma:
 `docs/specs/mmapper_frontend_protocol_spec.md`. Everything below is upstream's README.
 
