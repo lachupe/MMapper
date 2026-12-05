@@ -27,6 +27,7 @@ ENUM_SOURCES = [
     "external/indemma-libs/mumetext/src/mumetext/CharFollowers.cpp",
     "external/indemma-libs/mumetext/src/mumetext/ContainerLines.cpp",
     "external/indemma-libs/mumetext/src/mumetext/RoomDoors.cpp",
+    "external/indemma-libs/mumetext/src/mumetext/RoomEvents.cpp",
     "external/indemma-libs/mumetext/src/mumetext/WeatherLines.cpp",
     "external/indemma-libs/mumetext/src/mumetext/ExitLooks.cpp",
     "external/indemma-libs/mumetext/src/mumetext/ItemLines.cpp",

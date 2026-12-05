@@ -277,6 +277,11 @@
    "replay": "event"
   },
   {
+   "name": "MMapper.Input.Ping",
+   "id": "MMAPPER_INPUT_PING",
+   "replay": "event"
+  },
+  {
    "name": "MMapper.Input.Quiet",
    "id": "MMAPPER_INPUT_QUIET",
    "replay": "event"
@@ -284,6 +289,11 @@
   {
    "name": "MMapper.Input.Reply",
    "id": "MMAPPER_INPUT_REPLY",
+   "replay": "event"
+  },
+  {
+   "name": "MMapper.Link.Ping",
+   "id": "MMAPPER_LINK_PING",
    "replay": "event"
   },
   {
@@ -340,6 +350,11 @@
    "name": "MMapper.Room.Door",
    "id": "MMAPPER_ROOM_DOOR",
    "replay": "whole"
+  },
+  {
+   "name": "MMapper.Room.Event",
+   "id": "MMAPPER_ROOM_EVENT",
+   "replay": "event"
   },
   {
    "name": "MMapper.Room.HandRaised",
@@ -562,6 +577,10 @@
    "id": "MMAPPER_INPUT"
   },
   {
+   "name": "MMapper.Link",
+   "id": "MMAPPER_LINK"
+  },
+  {
    "name": "MMapper.Log",
    "id": "MMAPPER_LOG"
   },
@@ -689,6 +708,10 @@
    {
     "name": "ASSIST",
     "wire": "assist"
+   },
+   {
+    "name": "SKILL",
+    "wire": "skill"
    }
   ],
   "CombatPhaseEnum": [
@@ -1057,6 +1080,82 @@
    {
     "name": "CONTAINER",
     "wire": "container"
+   }
+  ],
+  "RoomEventKindEnum": [
+   {
+    "name": "TRAVEL",
+    "wire": "travel"
+   },
+   {
+    "name": "CREATE",
+    "wire": "create"
+   },
+   {
+    "name": "STEALTH",
+    "wire": "stealth"
+   },
+   {
+    "name": "WARD",
+    "wire": "ward"
+   }
+  ],
+  "RoomEventPhaseEnum": [
+   {
+    "name": "PORTAL_OPEN",
+    "wire": "portal-open"
+   },
+   {
+    "name": "PORTAL",
+    "wire": "portal"
+   },
+   {
+    "name": "PORTAL_SENSE",
+    "wire": "portal-sense"
+   },
+   {
+    "name": "DEPART",
+    "wire": "depart"
+   },
+   {
+    "name": "ARRIVE",
+    "wire": "arrive"
+   },
+   {
+    "name": "SUMMONED",
+    "wire": "summoned"
+   },
+   {
+    "name": "TRANSFERRED",
+    "wire": "transferred"
+   },
+   {
+    "name": "RECALLED",
+    "wire": "recalled"
+   },
+   {
+    "name": "MUSHROOM",
+    "wire": "mushroom"
+   },
+   {
+    "name": "SNEAK_MOVE",
+    "wire": "sneak-move"
+   },
+   {
+    "name": "SNEAK_ARRIVE",
+    "wire": "sneak-arrive"
+   },
+   {
+    "name": "HIDE_LEAVE",
+    "wire": "hide-leave"
+   },
+   {
+    "name": "THINNER",
+    "wire": "thinner"
+   },
+   {
+    "name": "SHATTER",
+    "wire": "shatter"
    }
   ],
   "WeatherLineKindEnum": [
