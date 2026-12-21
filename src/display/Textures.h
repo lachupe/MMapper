@@ -7,10 +7,13 @@
 #include "../map/mmapper2room.h"
 #include "../opengl/OpenGLTypes.h"
 #include "RoadIndex.h"
+#include "mumeproto/mumemoment.h"
 
 #include <functional>
 #include <memory>
+#include <vector>
 
+#include <QImage>
 #include <QOpenGLTexture>
 #include <QString>
 #include <QtGui/qopengl.h>
@@ -37,6 +40,12 @@ private:
     std::optional<MMTexArrayPosition> m_arrayPos;
     bool m_forbidUpdates = false;
     QString m_name;
+    int m_sourceWidth = 0;
+    int m_sourceHeight = 0;
+
+    // Decoded-image-only texture: owns no GL storage; used to measure and upload array layers.
+    struct NODISCARD ArraySourceTag final
+    {};
 
     struct NODISCARD SourceData final
     {
@@ -54,6 +63,11 @@ public:
     {
         return std::make_shared<MMTexture>(Badge<MMTexture>{}, name);
     }
+    NODISCARD static std::shared_ptr<MMTexture> allocArraySource(const QString &name,
+                                                                 const QString &fallbackName)
+    {
+        return std::make_shared<MMTexture>(Badge<MMTexture>{}, ArraySourceTag{}, name, fallbackName);
+    }
     NODISCARD static std::shared_ptr<MMTexture> alloc(std::vector<QImage> images,
                                                       bool forbidUpdates = false)
     {
@@ -70,6 +84,7 @@ public:
 public:
     MMTexture() = delete;
     MMTexture(Badge<MMTexture>, const QString &name);
+    MMTexture(Badge<MMTexture>, ArraySourceTag, const QString &name, const QString &fallbackName);
     MMTexture(Badge<MMTexture>, std::vector<QImage> images, bool forbidUpdates = false);
     MMTexture(Badge<MMTexture>,
               const QOpenGLTexture::Target target,
@@ -85,6 +100,16 @@ public:
 
 public:
     NODISCARD const QString &getName() const { return m_name; }
+    // Array sources have no GL storage and report their decoded size; everything else
+    // reports the GL texture's size (as before).
+    NODISCARD int width() const
+    {
+        return (m_sourceWidth > 0) ? m_sourceWidth : m_qt_texture.width();
+    }
+    NODISCARD int height() const
+    {
+        return (m_sourceHeight > 0) ? m_sourceHeight : m_qt_texture.height();
+    }
     NODISCARD const std::vector<QImage> &getImages() const
     {
         if (!m_sourceData) {
@@ -196,6 +221,9 @@ struct NODISCARD MapCanvasTextures final
     XFOREACH_MAPCANVAS_TEXTURES(X_DECL)
 #undef X_DECL
 
+    // Previous seasonal terrain array, kept only while crossfading to a new season.
+    SharedMMTexture prev_terrain_Array;
+
 private:
     template<typename Callback>
     static void apply_callback(SharedMMTexture &tex, Callback &&callback)
@@ -229,6 +257,35 @@ public:
 
     void destroyAll();
 };
+
+class OpenGL;
+
+// Replaces the contents of the terrain+road+trail array with the tiles for `season`.
+// Tiles that cannot be decoded fall back to the original tileset; tiles with unexpected
+// dimensions (e.g. from mods) are resized to the array's tile size.
+void reloadTerrainArray(OpenGL &opengl,
+                        const SharedMMTexture &target,
+                        MumeSeasonEnum season,
+                        bool wantTrilinear);
+
+// Incremental variant of reloadTerrainArray for streaming a season in over many frames
+// (WASM). Allocate the target once, upload layers as they arrive, then finish.
+// Largest tile edge accepted for texture arrays (stays well within GL_MAX_TEXTURE_SIZE).
+inline constexpr const int MAX_ARRAY_TILE_SIZE = 1024;
+
+struct NODISCARD SeasonalTileInfo final
+{
+    QString name;         // e.g. "terrain-forest.png"
+    QString originalPath; // the non-seasonal tile; fallback when the seasonal one is unavailable
+};
+// One entry per array layer, in layer order (terrain, then roads, then trails).
+NODISCARD std::vector<SeasonalTileInfo> listSeasonalTiles();
+// Creates GL storage for a size x size, numLayers array unless it already matches.
+void prepareTerrainArray(const SharedMMTexture &target, int size, int numLayers);
+// Uploads one decoded tile (resized if its dimensions differ from the array's).
+void uploadTerrainArrayLayer(OpenGL &opengl, const SharedMMTexture &target, int layer, QImage image);
+// Generates mipmaps and applies the filtering mode once every layer has been uploaded.
+void finishTerrainArray(OpenGL &opengl, const SharedMMTexture &target, bool wantTrilinear);
 
 namespace mctp {
 

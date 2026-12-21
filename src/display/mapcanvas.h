@@ -18,6 +18,7 @@
 #include "MapCanvasConfig.h"
 #include "MapCanvasData.h"
 #include "MapCanvasRoomDrawer.h"
+#include "SeasonalTileset.h"
 #include "Textures.h"
 #include "mumeproto/mumemoment.h"
 
@@ -211,6 +212,8 @@ private:
     // font preference or logical DPI changed; applied like m_pendingRenderScale
     bool m_pendingFontReload = false;
 
+    SeasonalTileset m_seasonal;
+
     // Touch long-press -> context menu. A left press synthesized from touch
     // arms the timer; moving past the drag threshold or releasing disarms it
     // (see handleMousePress()/handleMouseMove()/handleMouseRelease()).
@@ -367,6 +370,8 @@ public:
 
 public:
     void slot_rebuildMeshes() { requestForceUpdateMeshes(); }
+    // Seasonal tiles became available (WASM: the asset manifest arrived).
+    void slot_seasonalTilesChanged();
     void infomarksChanged();
     void layerChanged();
     void slot_mapChanged();

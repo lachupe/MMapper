@@ -31,7 +31,7 @@
                 {
                     "type": "git",
                     "url": "https://github.com/g-truc/glm.git",
-                    "tag": "0.9.9.8"
+                    "tag": "1.0.1"
                 }
             ],
             "build-commands": [
@@ -110,7 +110,7 @@
                 {
                     "type": "git",
                     "url": "https://github.com/MUME/images.git",
-                    "tag": "v26.04.0"
+                    "tag": "v26.12.0"
                 }
             ],
             "build-commands": [

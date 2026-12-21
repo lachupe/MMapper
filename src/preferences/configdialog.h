@@ -37,6 +37,7 @@ private:
     Ui::ConfigDialog *ui;
     QList<PageInfo> m_pages;
     QTimer *m_searchTimer = nullptr;
+    QWidget *m_communicationsPanelPage = nullptr;
 
 public:
     explicit ConfigDialog(QWidget *parent = nullptr);
@@ -45,6 +46,7 @@ public:
     // Stacks the page list above the pages (instead of beside them) so the
     // dialog fits a narrow screen.
     void setCompactLayout(bool compact);
+    void showCommunicationsPanelPage();
 
 private:
     void scrollToWidget(QWidget *target, bool focus = false);
@@ -65,4 +67,5 @@ signals:
     void sig_graphicsSettingsChanged();
     void sig_groupSettingsChanged();
     void sig_loadConfig();
+    void sig_seasonalTilesetsChanged();
 };

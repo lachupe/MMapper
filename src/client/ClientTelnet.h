@@ -12,6 +12,7 @@
 
 #include <QAbstractSocket>
 #include <QObject>
+#include <QStringDecoder>
 
 class ConnectionListener;
 
@@ -46,6 +47,8 @@ private:
     ClientTelnetOutputs &m_output;
     io::buffer<(1 << 15)> m_buffer;
     VirtualSocket m_socket;
+    // keeps a UTF-8 sequence that's split across reads intact
+    QStringDecoder m_utf8Decoder{QStringDecoder::Utf8};
     QObject m_dummy;
 
 public:
@@ -63,6 +66,8 @@ public:
 private:
     void virt_sendToMapper(const RawBytes &, bool goAhead) final;
     void virt_receiveEchoMode(bool) final;
+    void virt_receiveNewEnviron(const TelnetNewEnvironBytes &) final;
+    void virt_onNewEnvironEnabled() final;
     void virt_sendRawData(const TelnetIacBytes &data) final;
 
 public:

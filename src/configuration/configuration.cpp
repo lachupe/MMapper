@@ -8,6 +8,7 @@
 
 #include "../global/utils.h"
 
+#include <algorithm>
 #include <cassert>
 #include <mutex>
 #include <optional>
@@ -192,6 +193,7 @@ QString getSettingsFileName()
     QSettings &conf = static_cast<QSettings &>(settings)
 
 ConstString GRP_ADVENTURE_PANEL = "Adventure Panel";
+ConstString GRP_COMMUNICATIONS_PANEL = "Communications Panel";
 ConstString GRP_AUDIO = "Audio";
 ConstString GRP_ACCOUNT = "Account";
 ConstString GRP_AUTO_LOAD_WORLD = "Auto load world";
@@ -233,10 +235,26 @@ ConstString KEY_CHECK_FOR_UPDATE = "Check for update";
 ConstString KEY_UI_FONT_SCALE = "UI Font Scale";
 ConstString KEY_CLEAR_INPUT_ON_ENTER = "Clear input on enter";
 ConstString KEY_COLUMNS = "Columns";
+ConstString KEY_COMMAND_ECHO_ANSI_COLOR = "Command echo ANSI color";
 ConstString KEY_COMMAND_PREFIX_CHAR = "Command prefix character";
 ConstString KEY_CONNECTION_NORMAL_COLOR = "Connection normal color";
 ConstString KEY_CORRECT_POSITION_BONUS = "correct position bonus";
 ConstString KEY_DISPLAY_XP_STATUS = "Display XP status bar widget";
+ConstString KEY_HIDDEN_CHANNEL_TABS = "Hidden channel tabs";
+ConstString KEY_CHANNELS_HIDDEN_FROM_ALL = "Channels hidden from All";
+ConstString KEY_SHOW_OWN_CHANNEL_MESSAGES = "Show own channel messages";
+ConstString KEY_COUNT_UNREAD_MESSAGES = "Count unread messages";
+ConstString KEY_KNOWN_CHANNELS = "Channels";
+ConstString KEY_CHANNEL_COMMANDS = "Channel commands";
+ConstString KEY_CHANNEL_CAPTIONS = "Channel captions";
+ConstString KEY_RENAMED_CHANNELS = "Renamed channels";
+ConstString KEY_CHANNEL_NAMES = "Channel names";
+ConstString KEY_HEARD_CHANNELS = "Channels with messages";
+ConstString KEY_HEARD_TALKER_TYPES = "Talker types with messages";
+ConstString KEY_HIDDEN_TALKER_TYPES = "Hidden talker types";
+ConstString KEY_CHANNEL_TAGS = "Channel tags in All";
+ConstString KEY_CHANNEL_COLORS = "Channel colors";
+ConstString KEY_CUSTOM_CHANNEL_COLORS = "Custom channel colors";
 ConstString KEY_DISPLAY_CLOCK = "Display clock";
 ConstString KEY_DRAW_DOOR_NAMES = "Draw door names";
 ConstString KEY_DRAW_NOT_MAPPED_EXITS = "Draw not mapped exits";
@@ -319,6 +337,7 @@ ConstString KEY_WEATHER_PRECIPITATION_INTENSITY = "weather.precipitationIntensit
 ConstString KEY_MAP_FONT_FAMILY = "Map font family";
 ConstString KEY_MAP_FONT_SIZE = "Map font point size";
 ConstString KEY_WEATHER_TIME_OF_DAY_INTENSITY = "weather.todIntensity";
+ConstString KEY_SEASONAL_TILESET = "canvas.seasonalTileset";
 ConstString KEY_WINDOW_GEOMETRY = "Window Geometry";
 ConstString KEY_WINDOW_STATE = "Window State";
 ConstString KEY_WINDOW_STATE_COMPACT = "Window State Compact";
@@ -462,6 +481,47 @@ NODISCARD static GameClientEnum sanitizeGameClient(const uint32_t input)
     return GameClientEnum::ASK;
 }
 
+NODISCARD static ChannelTagEnum sanitizeChannelTag(const uint32_t input)
+{
+    const auto tag = static_cast<ChannelTagEnum>(input);
+    switch (tag) {
+    case ChannelTagEnum::FULL:
+    case ChannelTagEnum::SHORT:
+    case ChannelTagEnum::NONE:
+        return tag;
+    }
+
+    qWarning() << "invalid ChannelTagEnum:" << input;
+    return ChannelTagEnum::FULL;
+}
+
+NODISCARD static ChannelColorsEnum sanitizeChannelColors(const uint32_t input)
+{
+    const auto colors = static_cast<ChannelColorsEnum>(input);
+    switch (colors) {
+    case ChannelColorsEnum::MUME:
+    case ChannelColorsEnum::WOW:
+    case ChannelColorsEnum::NONE:
+        return colors;
+    }
+
+    qWarning() << "invalid ChannelColorsEnum:" << input;
+    return ChannelColorsEnum::MUME;
+}
+
+NODISCARD static ChannelNameEnum sanitizeChannelNames(const uint32_t input)
+{
+    const auto names = static_cast<ChannelNameEnum>(input);
+    switch (names) {
+    case ChannelNameEnum::COMMAND:
+    case ChannelNameEnum::CAPTION:
+        return names;
+    }
+
+    qWarning() << "invalid ChannelNameEnum:" << input;
+    return ChannelNameEnum::COMMAND;
+}
+
 NODISCARD static ThemeEnum sanitizeTheme(const uint32_t input)
 {
     const auto theme = static_cast<ThemeEnum>(input);
@@ -493,6 +553,22 @@ NODISCARD static AutoLoggerEnum sanitizeAutoLoggerState(const int input)
 
     qWarning() << "invalid AutoLoggerEnum:" << input;
     return AutoLoggerEnum::DeleteDays;
+}
+
+NODISCARD static SeasonalTilesetEnum sanitizeSeasonalTileset(const int input)
+{
+    switch (input) {
+    case static_cast<int>(SeasonalTilesetEnum::Auto):
+    case static_cast<int>(SeasonalTilesetEnum::Off):
+    case static_cast<int>(SeasonalTilesetEnum::Spring):
+    case static_cast<int>(SeasonalTilesetEnum::Summer):
+    case static_cast<int>(SeasonalTilesetEnum::Autumn):
+    case static_cast<int>(SeasonalTilesetEnum::Winter):
+        return static_cast<SeasonalTilesetEnum>(input);
+    default:
+        qWarning() << "invalid SeasonalTilesetEnum:" << input;
+        return SeasonalTilesetEnum::Auto;
+    }
 }
 
 NODISCARD static uint16_t sanitizeUint16(const int input, const uint16_t defaultValue)
@@ -530,6 +606,7 @@ NODISCARD static uint16_t sanitizeUint16(const int input, const uint16_t default
         GROUP_CALLBACK(callback, GRP_GROUP_MANAGER, groupManager); \
         GROUP_CALLBACK(callback, GRP_MUME_CLOCK, mumeClock); \
         GROUP_CALLBACK(callback, GRP_ADVENTURE_PANEL, adventurePanel); \
+        GROUP_CALLBACK(callback, GRP_COMMUNICATIONS_PANEL, communicationsPanel); \
         GROUP_CALLBACK(callback, GRP_AUDIO, audio); \
         GROUP_CALLBACK(callback, GRP_INTEGRATED_MUD_CLIENT, integratedClient); \
         GROUP_CALLBACK(callback, GRP_INFOMARKS_DIALOG, infomarksDialog); \
@@ -555,6 +632,26 @@ void Configuration::write() const
     }
     SETTINGS(conf);
     writeTo(conf);
+}
+
+void Configuration::writeCommunicationsChannels() const
+{
+    SETTINGS(conf);
+    conf.beginGroup(GRP_COMMUNICATIONS_PANEL);
+    communicationsPanel.writeChannels(conf);
+    conf.endGroup();
+}
+
+void Configuration::saveCommunicationsPanelChange(
+    const std::function<void(CommunicationsPanelSettings &)> &apply) const
+{
+    SETTINGS(conf);
+    conf.beginGroup(GRP_COMMUNICATIONS_PANEL);
+    CommunicationsPanelSettings saved;
+    saved.read(conf);
+    apply(saved);
+    saved.write(conf);
+    conf.endGroup();
 }
 
 void Configuration::readFrom(QSettings &conf)
@@ -733,6 +830,8 @@ void Configuration::CanvasSettings::read(const QSettings &conf)
     weatherAtmosphereIntensity.set(conf.value(KEY_WEATHER_ATMOSPHERE_INTENSITY, 50).toInt());
     weatherPrecipitationIntensity.set(conf.value(KEY_WEATHER_PRECIPITATION_INTENSITY, 50).toInt());
     weatherTimeOfDayIntensity.set(conf.value(KEY_WEATHER_TIME_OF_DAY_INTENSITY, 50).toInt());
+    seasonalTileset.set(sanitizeSeasonalTileset(
+        conf.value(KEY_SEASONAL_TILESET, static_cast<int>(SeasonalTilesetEnum::Auto)).toInt()));
 
     weatherAtmosphereIntensity.clamp(0, 100);
     weatherPrecipitationIntensity.clamp(0, 100);
@@ -834,6 +933,90 @@ void Configuration::AdventurePanelSettings::read(const QSettings &conf)
     m_displayXPStatus = conf.value(KEY_DISPLAY_XP_STATUS, true).toBool();
 }
 
+// Per-channel values are saved as "channel=value" lines, not as a QVariantMap: the debug
+// build's _GLIBCXX_DEBUG changes the layout of the std::map inside QMap, so QSettings
+// (built without it) crashes saving one. Channel names never contain '='.
+NODISCARD static QStringList toChannelLines(const QHash<QString, QString> &values)
+{
+    QStringList lines;
+    for (auto it = values.cbegin(); it != values.cend(); ++it) {
+        lines.append(it.key() + QChar('=') + it.value());
+    }
+    lines.sort(); // a stable order in the file
+    return lines;
+}
+
+NODISCARD static QHash<QString, QString> fromChannelLines(const QStringList &lines)
+{
+    QHash<QString, QString> values;
+    for (const QString &line : lines) {
+        if (const auto equals = line.indexOf(QChar('=')); equals > 0) {
+            values.insert(line.left(equals), line.mid(equals + 1));
+        }
+    }
+    return values;
+}
+
+// A list per channel, as "channel=a,b" lines; the values never contain ','.
+NODISCARD static QStringList toChannelListLines(const QHash<QString, QStringList> &lists)
+{
+    QHash<QString, QString> joined;
+    for (auto it = lists.cbegin(); it != lists.cend(); ++it) {
+        joined.insert(it.key(), it.value().join(QChar(',')));
+    }
+    return toChannelLines(joined);
+}
+
+NODISCARD static QHash<QString, QStringList> fromChannelListLines(const QStringList &lines)
+{
+    QHash<QString, QStringList> lists;
+    const QHash<QString, QString> joined = fromChannelLines(lines);
+    for (auto it = joined.cbegin(); it != joined.cend(); ++it) {
+        if (QStringList list = it.value().split(QChar(','), Qt::SkipEmptyParts); !list.isEmpty()) {
+            lists.insert(it.key(), list);
+        }
+    }
+    return lists;
+}
+
+void Configuration::CommunicationsPanelSettings::read(const QSettings &conf)
+{
+    m_hiddenChannelTabs = conf.value(KEY_HIDDEN_CHANNEL_TABS, QStringList{}).toStringList();
+    m_channelsHiddenFromAll = conf.value(KEY_CHANNELS_HIDDEN_FROM_ALL, QStringList{}).toStringList();
+    m_showOwnChannelMessages = conf.value(KEY_SHOW_OWN_CHANNEL_MESSAGES, true).toBool();
+    m_countUnreadMessages = conf.value(KEY_COUNT_UNREAD_MESSAGES, true).toBool();
+    m_knownChannels = conf.value(KEY_KNOWN_CHANNELS, QStringList{}).toStringList();
+    m_channelCommands = fromChannelLines(
+        conf.value(KEY_CHANNEL_COMMANDS, QStringList{}).toStringList());
+    m_channelCaptions = fromChannelLines(
+        conf.value(KEY_CHANNEL_CAPTIONS, QStringList{}).toStringList());
+    m_renamedChannels = fromChannelLines(
+        conf.value(KEY_RENAMED_CHANNELS, QStringList{}).toStringList());
+    m_channelNames = sanitizeChannelNames(
+        conf.value(KEY_CHANNEL_NAMES, static_cast<uint32_t>(ChannelNameEnum::COMMAND)).toUInt());
+    m_heardChannels = conf.value(KEY_HEARD_CHANNELS, QStringList{}).toStringList();
+    m_heardTalkerTypes = fromChannelListLines(
+        conf.value(KEY_HEARD_TALKER_TYPES, QStringList{}).toStringList());
+    m_hiddenTalkerTypes = fromChannelListLines(
+        conf.value(KEY_HIDDEN_TALKER_TYPES, QStringList{}).toStringList());
+    m_channelTag = sanitizeChannelTag(
+        conf.value(KEY_CHANNEL_TAGS, static_cast<uint32_t>(ChannelTagEnum::FULL)).toUInt());
+    m_channelColors = sanitizeChannelColors(
+        conf.value(KEY_CHANNEL_COLORS, static_cast<uint32_t>(ChannelColorsEnum::MUME)).toUInt());
+    m_customChannelColors.clear();
+    const QHash<QString, QString> customColors = fromChannelLines(
+        conf.value(KEY_CUSTOM_CHANNEL_COLORS, QStringList{}).toStringList());
+    for (auto it = customColors.cbegin(); it != customColors.cend(); ++it) {
+        if (it.value().isEmpty() || isValidAnsi(it.value())) {
+            m_customChannelColors.insert(it.key(), it.value());
+        } else {
+            qWarning() << "invalid ansi code: " << it.value();
+        }
+    }
+    // e.g. "Cancel" in the preferences reads the saved settings back: update the panel
+    m_changeMonitor.notifyAll();
+}
+
 void Configuration::AudioSettings::read(const QSettings &conf)
 {
     m_unlocked = (CURRENT_PLATFORM == PlatformEnum::Wasm)
@@ -849,6 +1032,9 @@ void Configuration::IntegratedMudClientSettings::read(const QSettings &conf)
     font = conf.value(KEY_FONT, "").toString();
     backgroundColor = conf.value(KEY_BACKGROUND_COLOR, QColor(Qt::black).name()).toString();
     foregroundColor = conf.value(KEY_FOREGROUND_COLOR, QColor(Qt::lightGray).name()).toString();
+    static constexpr const char *const ANSI_YELLOW = "[33m";
+    commandEchoColor = sanitizeAnsi(conf.value(KEY_COMMAND_ECHO_ANSI_COLOR, ANSI_YELLOW).toString(),
+                                    QString(ANSI_YELLOW));
     columns = conf.value(KEY_COLUMNS, 80).toInt();
     rows = conf.value(KEY_ROWS, 24).toInt();
     linesOfScrollback = conf.value(KEY_LINES_OF_SCROLLBACK, 10000).toInt();
@@ -949,6 +1135,7 @@ void Configuration::CanvasSettings::write(QSettings &conf) const
     conf.setValue(KEY_WEATHER_ATMOSPHERE_INTENSITY, weatherAtmosphereIntensity.get());
     conf.setValue(KEY_WEATHER_PRECIPITATION_INTENSITY, weatherPrecipitationIntensity.get());
     conf.setValue(KEY_WEATHER_TIME_OF_DAY_INTENSITY, weatherTimeOfDayIntensity.get());
+    conf.setValue(KEY_SEASONAL_TILESET, static_cast<int>(seasonalTileset.get()));
 }
 
 void Configuration::AccountSettings::write(QSettings &conf) const
@@ -1030,6 +1217,152 @@ void Configuration::AdventurePanelSettings::write(QSettings &conf) const
     conf.setValue(KEY_DISPLAY_XP_STATUS, m_displayXPStatus);
 }
 
+// The settings save per-channel values as "channel=value" lines.
+NODISCARD static bool isValidChannelName(const QString &name)
+{
+    return !name.isEmpty() && !name.contains(QChar('='));
+}
+
+bool Configuration::CommunicationsPanelSettings::rememberChannels(
+    const std::vector<ChannelInfo> &channels)
+{
+    bool changed = false;
+    const auto update =
+        [&changed](QHash<QString, QString> &map, const QString &channel, const QString &value) {
+            if (!value.isEmpty() && map.value(channel) != value) {
+                map.insert(channel, value);
+                changed = true;
+            }
+        };
+    for (const ChannelInfo &info : channels) {
+        if (!isValidChannelName(info.name)) {
+            continue;
+        }
+        if (!m_knownChannels.contains(info.name)) {
+            if (m_knownChannels.size() >= MAX_CHANNELS) {
+                continue;
+            }
+            m_knownChannels.append(info.name);
+            changed = true;
+        }
+        update(m_channelCommands, info.name, info.command);
+        update(m_channelCaptions, info.name, info.caption);
+    }
+    if (changed) {
+        m_changeMonitor.notifyAll();
+    }
+    return changed;
+}
+
+bool Configuration::CommunicationsPanelSettings::rememberHeardChannel(const QString &channel)
+{
+    if (isChannelHeard(channel) || !isValidChannelName(channel)) {
+        return false;
+    }
+    if (!m_knownChannels.contains(channel)) {
+        if (m_knownChannels.size() >= MAX_CHANNELS) {
+            const auto silent = std::find_if(m_knownChannels.begin(),
+                                             m_knownChannels.end(),
+                                             [this](const QString &known) {
+                                                 return !isChannelHeard(known);
+                                             });
+            if (silent == m_knownChannels.end()) {
+                return false;
+            }
+            m_channelCommands.remove(*silent);
+            m_channelCaptions.remove(*silent);
+            m_knownChannels.erase(silent);
+        }
+        m_knownChannels.append(channel);
+    }
+    m_heardChannels.append(channel);
+    m_changeMonitor.notifyAll();
+    return true;
+}
+
+QString Configuration::CommunicationsPanelSettings::getChannelLabel(const QString &channel) const
+{
+    const QString renamed = m_renamedChannels.value(channel);
+    return renamed.isEmpty() ? getDefaultChannelLabel(channel) : renamed;
+}
+
+QString Configuration::CommunicationsPanelSettings::getDefaultChannelLabel(
+    const QString &channel) const
+{
+    const QString command = m_channelCommands.value(channel);
+    const QString caption = m_channelCaptions.value(channel);
+    const bool useCaption = (m_channelNames == ChannelNameEnum::CAPTION);
+    const QString &preferred = useCaption ? caption : command;
+    const QString &other = useCaption ? command : caption;
+    if (!preferred.isEmpty()) {
+        return preferred;
+    }
+    return other.isEmpty() ? channel : other;
+}
+
+void Configuration::CommunicationsPanelSettings::setChannelLabel(const QString &channel,
+                                                                 const QString &label)
+{
+    const QString trimmed = label.trimmed();
+    const bool rename = !trimmed.isEmpty() && trimmed != getDefaultChannelLabel(channel);
+    if (rename ? (m_renamedChannels.value(channel) == trimmed)
+               : !m_renamedChannels.contains(channel)) {
+        return;
+    }
+    if (rename) {
+        m_renamedChannels.insert(channel, trimmed);
+    } else {
+        m_renamedChannels.remove(channel);
+    }
+    m_changeMonitor.notifyAll();
+}
+
+void Configuration::CommunicationsPanelSettings::setListedIn(QHash<QString, QStringList> &map,
+                                                             const QString &channel,
+                                                             const QString &value,
+                                                             const bool listed)
+{
+    QStringList list = map.value(channel);
+    if (list.contains(value) == listed) {
+        return;
+    }
+    if (listed) {
+        list.append(value);
+    } else {
+        list.removeAll(value);
+    }
+    if (list.isEmpty()) {
+        map.remove(channel);
+    } else {
+        map.insert(channel, list);
+    }
+    m_changeMonitor.notifyAll();
+}
+
+void Configuration::CommunicationsPanelSettings::writeChannels(QSettings &conf) const
+{
+    conf.setValue(KEY_KNOWN_CHANNELS, m_knownChannels);
+    conf.setValue(KEY_CHANNEL_COMMANDS, toChannelLines(m_channelCommands));
+    conf.setValue(KEY_CHANNEL_CAPTIONS, toChannelLines(m_channelCaptions));
+    conf.setValue(KEY_HEARD_CHANNELS, m_heardChannels);
+    conf.setValue(KEY_HEARD_TALKER_TYPES, toChannelListLines(m_heardTalkerTypes));
+}
+
+void Configuration::CommunicationsPanelSettings::write(QSettings &conf) const
+{
+    writeChannels(conf);
+    conf.setValue(KEY_HIDDEN_CHANNEL_TABS, m_hiddenChannelTabs);
+    conf.setValue(KEY_CHANNELS_HIDDEN_FROM_ALL, m_channelsHiddenFromAll);
+    conf.setValue(KEY_SHOW_OWN_CHANNEL_MESSAGES, m_showOwnChannelMessages);
+    conf.setValue(KEY_COUNT_UNREAD_MESSAGES, m_countUnreadMessages);
+    conf.setValue(KEY_RENAMED_CHANNELS, toChannelLines(m_renamedChannels));
+    conf.setValue(KEY_CHANNEL_NAMES, static_cast<uint32_t>(m_channelNames));
+    conf.setValue(KEY_HIDDEN_TALKER_TYPES, toChannelListLines(m_hiddenTalkerTypes));
+    conf.setValue(KEY_CHANNEL_TAGS, static_cast<uint32_t>(m_channelTag));
+    conf.setValue(KEY_CHANNEL_COLORS, static_cast<uint32_t>(m_channelColors));
+    conf.setValue(KEY_CUSTOM_CHANNEL_COLORS, toChannelLines(m_customChannelColors));
+}
+
 void Configuration::AudioSettings::write(QSettings &conf) const
 {
     if constexpr (CURRENT_PLATFORM != PlatformEnum::Wasm) {
@@ -1045,6 +1378,7 @@ void Configuration::IntegratedMudClientSettings::write(QSettings &conf) const
     conf.setValue(KEY_FONT, font);
     conf.setValue(KEY_BACKGROUND_COLOR, backgroundColor.name());
     conf.setValue(KEY_FOREGROUND_COLOR, foregroundColor.name());
+    conf.setValue(KEY_COMMAND_ECHO_ANSI_COLOR, commandEchoColor);
     conf.setValue(KEY_COLUMNS, columns);
     conf.setValue(KEY_ROWS, rows);
     conf.setValue(KEY_LINES_OF_SCROLLBACK, linesOfScrollback);

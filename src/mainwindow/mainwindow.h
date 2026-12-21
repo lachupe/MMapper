@@ -16,6 +16,7 @@
 #include "../proxy/ProxyHost.h"
 #include "AsyncTypes.h"
 
+#include <array>
 #include <functional>
 #include <memory>
 
@@ -91,6 +92,7 @@ private:
     QDockWidget *m_dockDialogClient = nullptr;
     QDockWidget *m_dockDialogGroup = nullptr;
     QDockWidget *m_dockDialogAdventure = nullptr;
+    QDockWidget *m_dockDialogCommunications = nullptr;
     QDockWidget *m_dockDialogDescription = nullptr;
     QDockWidget *m_dockDialogTimers = nullptr;
     QDockWidget *m_dockDialogAsync = nullptr;
@@ -190,6 +192,9 @@ private:
     QByteArray m_compactState;
     // The constructor's arrangement, for "Reset Window Layout".
     QByteArray m_defaultExpandedState;
+    // Saved dock state to re-apply once a maximized window reaches its real
+    // size; see applyPendingDockState().
+    QByteArray m_pendingDockState;
     bool m_compact = false;
     bool m_layoutRestored = false;
 
@@ -331,10 +336,13 @@ protected:
     void keyPressEvent(QKeyEvent *event) override;
     void keyReleaseEvent(QKeyEvent *event) override;
     void showEvent(QShowEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
     NODISCARD bool eventFilter(QObject *obj, QEvent *event) override;
 
 private:
     void setCompactLayout(bool compact);
+    NODISCARD std::array<QDockWidget *, 10> panelDocks() const;
+    void adoptStrayDocksIntoCompactGroup();
     void buildDefaultCompactLayout();
     void fitClientDockToTerminal();
     void slot_resetWindowLayout();
@@ -343,7 +351,10 @@ private:
     NODISCARD QToolButton *createMenuButton();
     void applyCompactChrome(bool compact);
     void applyPanelScrollGesture(bool compact);
+    NODISCARD bool fillsScreen() const;
+    NODISCARD QSize expectedWindowSize() const;
     NODISCARD QSize compactLayoutProbeSize() const;
+    void applyPendingDockState();
     void fitCompactWindowToScreen();
 
 private:

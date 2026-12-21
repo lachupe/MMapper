@@ -27,6 +27,10 @@ class QResizeEvent;
 class QTextDocument;
 class QWidget;
 
+// Line height as actually laid out, which rounds each line up to whole pixels and may differ
+// from QFontMetricsF::lineSpacing() (e.g. 17 vs 16.28 for Menlo 14).
+NODISCARD qreal getLaidOutLineHeight(const QFont &font);
+
 struct NODISCARD FontDefaults final
 {
     QFont serverOutputFont;
@@ -101,6 +105,8 @@ private:
     DisplayWidgetOutputs *m_output = nullptr;
     AnsiTextHelper m_ansiTextHelper;
     QTimer *m_timer = nullptr;
+    // an escape sequence the last chunk of text ended in the middle of
+    QString m_pendingEscape;
     bool m_canCopy = false;
     // Touch long-press -> the standard context menu (copy, select all, ...),
     // which touch cannot otherwise reach; see mousePressEvent().
@@ -134,6 +140,7 @@ private:
     {
         return m_ansiTextHelper.defaults.serverOutputFont;
     }
+    void updatePreview();
 
 public:
     NODISCARD bool canCopy() const { return m_canCopy; }

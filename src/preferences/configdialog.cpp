@@ -10,6 +10,7 @@
 #include "audiopage.h"
 #include "autologpage.h"
 #include "clientpage.h"
+#include "communicationspanelpage.h"
 #include "generalpage.h"
 #include "graphicspage.h"
 #include "grouppage.h"
@@ -20,6 +21,7 @@
 
 #include <QIcon>
 #include <QListWidget>
+#include <QPointer>
 #include <QScroller>
 #include <QTimer>
 #include <QtWidgets>
@@ -60,6 +62,7 @@ ConfigDialog::ConfigDialog(QWidget *const parent)
     auto audioPage = new AudioPage(this);
     auto mumeProtocolPage = new MumeProtocolPage(this);
     auto pathmachinePage = new PathmachinePage(this);
+    auto communicationsPanelPage = new CommunicationsPanelPage(this);
 
     const auto makeSectionHeader = [](const QString &name,
                                       QWidget *const headerParent) -> QWidget * {
@@ -106,6 +109,8 @@ ConfigDialog::ConfigDialog(QWidget *const parent)
     addPage(audioPage, tr("Audio"), ":/icons/audiocfg.png");
     addPage(mumeProtocolPage, tr("Mume Protocol"), ":/icons/mumeprotocolcfg.png");
     addPage(pathmachinePage, tr("Path Machine"), ":/icons/pathmachinecfg.png");
+    addPage(communicationsPanelPage, tr("Communications Panel"), ":/icons/terminal.png");
+    m_communicationsPanelPage = m_pages.last().container;
 
     connect(ui->backToTopBtn, &QPushButton::clicked, this, [this]() {
         if (!m_pages.isEmpty()) {
@@ -146,6 +151,10 @@ ConfigDialog::ConfigDialog(QWidget *const parent)
 
     connect(this, &ConfigDialog::sig_loadConfig, generalPage, &GeneralPage::slot_loadConfig);
     connect(this, &ConfigDialog::sig_loadConfig, graphicsPage, &GraphicsPage::slot_loadConfig);
+    connect(this,
+            &ConfigDialog::sig_seasonalTilesetsChanged,
+            graphicsPage,
+            &GraphicsPage::slot_refreshSeasonalTilesets);
     connect(this, &ConfigDialog::sig_loadConfig, parserPage, &ParserPage::slot_loadConfig);
     connect(this, &ConfigDialog::sig_loadConfig, clientPage, &ClientPage::slot_loadConfig);
     connect(this, &ConfigDialog::sig_loadConfig, autoLogPage, &AutoLogPage::slot_loadConfig);
@@ -160,6 +169,10 @@ ConfigDialog::ConfigDialog(QWidget *const parent)
             mumeProtocolPage,
             &MumeProtocolPage::slot_loadConfig);
     connect(this, &ConfigDialog::sig_loadConfig, pathmachinePage, &PathmachinePage::slot_loadConfig);
+    connect(this,
+            &ConfigDialog::sig_loadConfig,
+            communicationsPanelPage,
+            &CommunicationsPanelPage::slot_loadConfig);
     connect(graphicsPage,
             &GraphicsPage::sig_graphicsSettingsChanged,
             this,
@@ -198,6 +211,14 @@ void ConfigDialog::setCompactLayout(const bool compact)
     const auto gesture = compact ? QScroller::LeftMouseButtonGesture : QScroller::TouchGesture;
     QScroller::grabGesture(ui->pagesScrollArea->viewport(), gesture);
     QScroller::grabGesture(ui->contentsWidget->viewport(), gesture);
+}
+
+void ConfigDialog::showCommunicationsPanelPage()
+{
+    if (m_communicationsPanelPage != nullptr) {
+        ui->searchBar->clear(); // search results would cover the page
+        scrollToWidget(m_communicationsPanelPage);
+    }
 }
 
 void ConfigDialog::scrollToWidget(QWidget *target, bool focus)
@@ -295,7 +316,8 @@ void ConfigDialog::slot_search(const QString &text)
             if (!matchText.isEmpty() && matchText.contains(text, Qt::CaseInsensitive)) {
                 matchText.remove('&');
                 auto *const item = new QListWidgetItem(QString("  \xE2\x80\xA2 %1").arg(matchText));
-                item->setData(Qt::UserRole, QVariant::fromValue(static_cast<QObject *>(child)));
+                // QPointer: a page may replace its widgets while the results are shown.
+                item->setData(Qt::UserRole, QVariant::fromValue(QPointer<QObject>(child)));
                 pageResults.append(item);
                 anyChildMatches = true;
             }
@@ -307,8 +329,7 @@ void ConfigDialog::slot_search(const QString &text)
 
             auto *const headerItem = new QListWidgetItem(page.item->icon(), page.name);
             headerItem->setFlags(Qt::ItemIsSelectable | Qt::ItemIsEnabled);
-            headerItem->setData(Qt::UserRole,
-                                QVariant::fromValue(static_cast<QObject *>(page.widget)));
+            headerItem->setData(Qt::UserRole, QVariant::fromValue(QPointer<QObject>(page.widget)));
             QFont font = headerItem->font();
             font.setBold(true);
             headerItem->setFont(font);
@@ -343,7 +364,8 @@ void ConfigDialog::slot_onResultSelected(QListWidgetItem *const item)
         return;
     }
 
-    auto *const widget = qobject_cast<QWidget *>(item->data(Qt::UserRole).value<QObject *>());
+    auto *const widget = qobject_cast<QWidget *>(
+        item->data(Qt::UserRole).value<QPointer<QObject>>().data());
     if (widget == nullptr) {
         return;
     }

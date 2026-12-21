@@ -93,8 +93,9 @@ MapCanvas::MapCanvas(MapData &mapData,
     connect(&m_flickTimer, &QTimer::timeout, this, &MapCanvas::onFlickTick);
 
     m_frameManager.registerCallback(m_lifetime, [this]() {
-        return m_batches.remeshCookie.isPending() ? FrameManager::AnimationStatusEnum::Continue
-                                                  : FrameManager::AnimationStatusEnum::Stop;
+        return (m_batches.remeshCookie.isPending() || m_seasonal.isFading())
+                   ? FrameManager::AnimationStatusEnum::Continue
+                   : FrameManager::AnimationStatusEnum::Stop;
     });
 
     applyCursor(Qt::OpenHandCursor);
@@ -1402,6 +1403,12 @@ void MapCanvas::slot_mapChanged()
     if ((false)) {
         m_batches.mapBatches.reset();
     }
+    m_frameManager.requestUpdate();
+}
+
+void MapCanvas::slot_seasonalTilesChanged()
+{
+    m_seasonal.requestUpdate();
     m_frameManager.requestUpdate();
 }
 

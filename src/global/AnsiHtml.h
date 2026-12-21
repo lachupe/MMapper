@@ -36,6 +36,10 @@ NODISCARD RawAnsi updateAnsiFormat(QTextCharFormat &format,
                                    const RawAnsi &before,
                                    RawAnsi updated);
 
+// The text with only its colour codes. Drops the other escape sequences that
+// AnsiTextToDocument reads, such as erase line, which can change text already shown.
+NODISCARD QString keepAnsiColors(QStringView text);
+
 // Renders ANSI SGR text into a QTextDocument via a cursor positioned at the document's end.
 // This is the widget-free core that client/displaywidget.h's AnsiTextHelper delegates to.
 struct NODISCARD AnsiTextToDocument final
@@ -45,6 +49,14 @@ struct NODISCARD AnsiTextToDocument final
     AnsiHtmlDefaults defaults;
     RawAnsi currentAnsi;
     bool linkify = true;
+    // Target of the open OSC 8 hyperlink, if it is a valid http, https or mailto URL.
+    std::optional<QString> oscLinkHref;
+    // Backspaces not applied yet: each removes the previous character once more text
+    // arrives, so a spinning prompt keeps showing its current frame meanwhile.
+    int pendingBackspaces = 0;
+    // A carriage return not followed by a newline: the next text replaces the current line,
+    // as when MUME redraws the prompt.
+    bool pendingCarriageReturn = false;
 
     explicit AnsiTextToDocument(QTextDocument &document,
                                 AnsiHtmlDefaults def,

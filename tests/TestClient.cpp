@@ -5,13 +5,22 @@
 
 #include "../src/client/InputHistory.h"
 #include "../src/configuration/configuration.h"
+#include "../src/global/AnsiHtml.h"
+#include "../src/global/AnsiTextUtils.h"
 #include "../src/mpi/MumeEditOptions.h"
 #include "../src/mpi/MumeEditOptionsJson.h"
 #include "../src/mpi/RemoteEditDocumentOps.h"
 #include "mumeproto/GmcpMessage.h"
 
+#include <optional>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+#include <QTextBlock>
 #include <QTextCursor>
 #include <QTextDocument>
+#include <QTextLayout>
 #include <QtTest/QtTest>
 
 TestClient::TestClient()
@@ -516,6 +525,206 @@ void TestClient::mumeEditOptionsAllowedRangesValidation()
     limit.maxSize = 3;
     QVERIFY(limit.exceedsMaxSize(QString::fromUtf8("\xF0\x9F\x8C\xA9")));
     QVERIFY(!MumeEditOptions{}.exceedsMaxSize(QString(100000, QChar(u'x'))));
+}
+
+void TestClient::linkifiedUrlKeepsSurroundingFont()
+{
+    QTextDocument doc;
+    mmqt::AnsiTextToDocument conv{doc, mmqt::AnsiHtmlDefaults{}};
+    conv.init();
+    QFont font{"Menlo"};
+    font.setPointSize(14);
+    conv.format.setFont(font);
+    conv.cursor.setCharFormat(conv.format);
+
+    const QString url = "https://mume.org/about/history";
+    conv.displayText(QString("see %1 now").arg(url));
+
+    std::optional<QTextCharFormat> linkFormat;
+    std::optional<QTextCharFormat> afterFormat;
+    for (auto it = doc.begin().begin(); !it.atEnd(); ++it) {
+        const QTextFragment frag = it.fragment();
+        if (frag.text() == url) {
+            linkFormat = frag.charFormat();
+        } else if (linkFormat && !afterFormat) {
+            afterFormat = frag.charFormat();
+        }
+    }
+
+    QVERIFY(linkFormat.has_value());
+    QVERIFY(linkFormat->isAnchor());
+    QCOMPARE(linkFormat->anchorHref(), url);
+    QCOMPARE(linkFormat->toolTip(), url);
+    QCOMPARE(linkFormat->font().family(), font.family());
+    QCOMPARE(linkFormat->font().pointSize(), font.pointSize());
+
+    QVERIFY(afterFormat.has_value());
+    QVERIFY(!afterFormat->isAnchor());
+    QCOMPARE(afterFormat->font().family(), font.family());
+}
+
+void TestClient::osc8Hyperlinks()
+{
+    // Renders the input and returns each fragment's text with its link target ("" if none).
+    const auto render = [](const QString &input) {
+        QTextDocument doc;
+        mmqt::AnsiTextToDocument conv{doc, mmqt::AnsiHtmlDefaults{}};
+        conv.init();
+        conv.displayText(input);
+        std::vector<std::pair<QString, QString>> result;
+        for (auto it = doc.begin().begin(); !it.atEnd(); ++it) {
+            const QTextFragment frag = it.fragment();
+            const QTextCharFormat fmt = frag.charFormat();
+            result.emplace_back(frag.text(), fmt.isAnchor() ? fmt.anchorHref() : QString{});
+        }
+        return result;
+    };
+    using Fragments = std::vector<std::pair<QString, QString>>;
+
+    // ST-terminated https link, followed by plain text
+    QCOMPARE(render("a \x1B]8;;https://mume.org/\x1B\\MUME\x1B]8;;\x1B\\ b"),
+             (Fragments{{"a ", ""}, {"MUME", "https://mume.org/"}, {" b", ""}}));
+
+    // BEL-terminated mailto link, with an id parameter
+    QCOMPARE(render("\x1B]8;id=1;mailto:admin@mume.org\aMail\x1B]8;;\a"),
+             (Fragments{{"Mail", "mailto:admin@mume.org"}}));
+
+    // disallowed scheme: shown as plain text
+    QCOMPARE(render("\x1B]8;;javascript:alert(1)\x1B\\click\x1B]8;;\x1B\\"),
+             (Fragments{{"click", ""}}));
+
+    // non-ASCII URL (here: a C1 control): shown as plain text
+    QCOMPARE(render(QString::fromUtf16(u"\x1B]8;;https://mume.org/a\u009Bb\x1B\\x\x1B]8;;\x1B\\")),
+             (Fragments{{"x", ""}}));
+
+    // other OSC sequences (here: window title) are dropped
+    QCOMPARE(render("x\x1B]0;title\ay"), (Fragments{{"xy", ""}}));
+
+    // the link opens the encoded URL, but its tooltip shows the readable form
+    QTextDocument doc;
+    mmqt::AnsiTextToDocument conv{doc, mmqt::AnsiHtmlDefaults{}};
+    conv.init();
+    conv.displayText(u"\x1B]8;;https://mume.org/caf%C3%A9\x1B\\cafe\x1B]8;;\x1B\\");
+    const QTextCharFormat fmt = doc.begin().begin().fragment().charFormat();
+    QCOMPARE(fmt.anchorHref(), QString("https://mume.org/caf%C3%A9"));
+    QCOMPARE(fmt.toolTip(), QString::fromUtf8("https://mume.org/café"));
+}
+
+void TestClient::spinnerBackspaces()
+{
+    QTextDocument doc;
+    mmqt::AnsiTextToDocument conv{doc, mmqt::AnsiHtmlDefaults{}};
+    conv.init();
+
+    // a spinning prompt: each frame stays visible, with nothing after it, until the next
+    conv.displayText(u"> |\b");
+    QCOMPARE(doc.toPlainText(), QString("> |"));
+    conv.displayText(u"/\b");
+    QCOMPARE(doc.toPlainText(), QString("> /"));
+    conv.displayText(u"-\b\\");
+    QCOMPARE(doc.toPlainText(), QString("> \\"));
+
+    // a backspace doesn't reach into the previous line
+    conv.displayText(u"\n\b\bx");
+    QCOMPARE(doc.toPlainText(), QString("> \\\nx"));
+}
+
+void TestClient::carriageReturnRedrawsPrompt()
+{
+    QTextDocument doc;
+    mmqt::AnsiTextToDocument conv{doc, mmqt::AnsiHtmlDefaults{}};
+    conv.init();
+
+    conv.displayText(u"line\r\n");
+    // a prompt that ends with CR (telnet's CR NUL) is overwritten by the next one
+    conv.displayText(QStringView{u"o HP:Fine>\r\0", 12});
+    QCOMPARE(doc.toPlainText(), QString("line\no HP:Fine>"));
+    conv.displayText(u"o HP:Hurt>");
+    QCOMPARE(doc.toPlainText(), QString("line\no HP:Hurt>"));
+
+    // a prompt that starts with CR overwrites the previous one, also after a colour change
+    conv.displayText(u"\r\x1B[32m* HP:Fine>");
+    QCOMPARE(doc.toPlainText(), QString("line\n* HP:Fine>"));
+
+    // CR then erase-line clears the line right away
+    conv.displayText(u"\r\x1B[K");
+    QCOMPARE(doc.toPlainText(), QString("line\n"));
+
+    // CR LF is still a line break, even when split across chunks
+    conv.displayText(u"a\r");
+    conv.displayText(u"\nb");
+    QCOMPARE(doc.toPlainText(), QString("line\na\nb"));
+
+    // text after a prompt that erases the rest of its line, then redraws it, goes on it,
+    // as MUME sends it (with telnet's CR NUL)
+    conv.displayText(u"\r\npro> ");
+    conv.displayText(QStringView{u"\x1B[K\r\0\x1B[KDone.\r\n", 15});
+    QCOMPARE(doc.toPlainText(), QString("line\na\nb\nDone.\n"));
+}
+
+void TestClient::rightToLeftTextStaysLeftToRight()
+{
+    QTextDocument doc;
+    mmqt::AnsiTextToDocument conv{doc, mmqt::AnsiHtmlDefaults{}};
+    conv.init();
+
+    // A row of MUME's unicode table: the first character with a direction is U+0608, which is
+    // Arabic; the LRM after it keeps the cells in order but comes too late to set the direction.
+    conv.displayText(
+        u"\x1B[1m060_\x1B[0m \u2502 \u2B1A \u2502 \u0606 \u2502 \u0607 \u2502 \u0608\u200E \u2502 "
+        u"\u0609 \u2502 \u060A \u2502 \u060B\u200E\n");
+    doc.setTextWidth(2000);
+    std::ignore = doc.size(); // lays out the document
+    const QTextLayout &layout = deref(doc.begin().layout());
+    QVERIFY(layout.lineCount() > 0);
+    // the line starts at the left edge, not right-aligned
+    QVERIFY(layout.lineAt(0).cursorToX(0) < 100.0);
+}
+
+void TestClient::manyColourRunsAreOneEdit()
+{
+    QTextDocument doc;
+    mmqt::AnsiTextToDocument conv{doc, mmqt::AnsiHtmlDefaults{}};
+    conv.init();
+
+    // A line with a colour change every few characters, like MUME's 24-bit colour test.
+    QString line;
+    for (int i = 0; i < 100; ++i) {
+        line += QString("\x1B[48;2;%1;0;0m#%2").arg(i).arg(i, 3, 10, QChar('0'));
+    }
+    line += "\x1B[0m\n";
+
+    // Each change to a laid out document lays it out again, so the runs must be one change.
+    std::ignore = doc.documentLayout(); // contentsChange is only emitted with a layout
+    QSignalSpy spy{&doc, &QTextDocument::contentsChange};
+    conv.displayText(line);
+    QCOMPARE(spy.count(), 1);
+    QCOMPARE(doc.begin().text().size(), qsizetype{400});
+}
+
+void TestClient::incompleteAnsiSuffix()
+{
+    using mmqt::findIncompleteAnsiSuffix;
+
+    // complete text
+    QCOMPARE(findIncompleteAnsiSuffix(u"plain"), qsizetype{-1});
+    QCOMPARE(findIncompleteAnsiSuffix(u"a\x1B[31mb"), qsizetype{-1});
+    QCOMPARE(findIncompleteAnsiSuffix(u"a\x1B]8;;http://x\x1B\\b"), qsizetype{-1});
+    QCOMPARE(findIncompleteAnsiSuffix(u"a\x1B]8;;http://x\ab"), qsizetype{-1});
+    QCOMPARE(findIncompleteAnsiSuffix(u"a\x1B(B"), qsizetype{-1});
+
+    // a chunk that ends in the middle of a sequence
+    QCOMPARE(findIncompleteAnsiSuffix(u"#5b9b\x1B"), qsizetype{5});
+    QCOMPARE(findIncompleteAnsiSuffix(u"ab\x1B[48;2;184"), qsizetype{2});
+    QCOMPARE(findIncompleteAnsiSuffix(u"ab\x1B]8;;http://ex"), qsizetype{2});
+    // the ESC of the ST that ends an OSC
+    QCOMPARE(findIncompleteAnsiSuffix(u"ab\x1B]8;;http://x\x1B"), qsizetype{2});
+    // a later sequence after a finished one
+    QCOMPARE(findIncompleteAnsiSuffix(u"\x1B[1mab\x1B["), qsizetype{6});
+
+    // a stray ESC [ with nothing after it for too long isn't held back forever
+    QCOMPARE(findIncompleteAnsiSuffix(QString::fromUtf16(u"\x1B[") + QString(100, QChar(u'1'))),
+             qsizetype{-1});
 }
 
 QTEST_MAIN(TestClient)

@@ -13,15 +13,21 @@
 #include "../client/ClientWidget.h"
 #include "../client/HotkeyManager.h"
 #include "../clock/mumeclockwidget.h"
+#include "../comms/CommTabModel.h"
+#include "../comms/CommTracker.h"
+#include "../comms/CommunicationsWidget.h"
+#include "../display/AssetStreamLoader.h"
 #include "../display/InfomarkSelection.h"
 #include "../display/MapCanvasData.h"
 #include "../display/MapCanvasWindow.h"
 #include "../display/mapwindow.h"
 #include "mumeproto/mumeclock.h"
+#include "mumeproto/mumemoment.h"
 #ifndef MMAPPER_NO_FRONTEND
 #include "../frontend/FrontendServer.h"
 #endif
 #include "../global/AsyncTasks.h"
+#include "../global/ConfigConsts-Computed.h"
 #include "../global/PrintUtils.h"
 #include "../global/SendToUser.h"
 #include "../global/Version.h"
@@ -64,6 +70,7 @@
 #include <QFileDialog>
 #include <QFontDatabase>
 #include <QIcon>
+#include <QPointer>
 #include <QProgressDialog>
 #include <QSize>
 #include <QString>
@@ -169,13 +176,30 @@ MainWindow::MainWindow()
     });
 
     m_mediaLibrary = new MediaLibrary(this);
+    if constexpr (CURRENT_PLATFORM == PlatformEnum::Wasm) {
+        // Sideloaded assets (e.g. seasonal tiles) are streamed over HTTP instead of embedded
+        // in the binary or read from disk.
+        // The hook outlives this window's children, hence the guarded pointer.
+        const QPointer<MediaLibrary> media = m_mediaLibrary;
+        setAssetSource(
+            AssetSource{[media](const QString &prefix) {
+                            return media && media->hasAssetsUnder(prefix);
+                        },
+                        [media](const QString &path) { return media && media->hasAsset(path); },
+                        [media](const QString &path, std::function<void(QByteArray)> cb) {
+                            if (media) {
+                                media->fetchAssetShared(path, std::move(cb));
+                            } else {
+                                cb({});
+                            }
+                        }});
+    }
     m_audioManager = new AudioManager(deref(m_mediaLibrary), deref(m_gameObserver), this);
 
     // Window -> Side Panels -> Log Panel
     std::invoke([this] {
         auto *const dock = new QDockWidget(tr("Log Panel"), this);
         dock->setObjectName("DockWidgetLog");
-        dock->setAllowedAreas(Qt::TopDockWidgetArea | Qt::BottomDockWidgetArea);
         dock->setFeatures(QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable
                           | QDockWidget::DockWidgetClosable);
         dock->toggleViewAction()->setShortcut(tr("Ctrl+L"));
@@ -197,7 +221,6 @@ MainWindow::MainWindow()
         auto *const w = new GroupWidget(m_groupManager, m_mapData, this);
         auto *const dock = new QDockWidget(tr("Group Panel"), this);
         dock->setObjectName("DockWidgetGroup");
-        dock->setAllowedAreas(Qt::TopDockWidgetArea | Qt::BottomDockWidgetArea);
         dock->setFeatures(QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable
                           | QDockWidget::DockWidgetClosable);
         addDockWidget(Qt::TopDockWidgetArea, dock);
@@ -225,7 +248,6 @@ MainWindow::MainWindow()
         auto *const w = new RoomWidget(deref(m_roomManager), this);
         auto *const dock = new QDockWidget(tr("Room Panel"), this);
         dock->setObjectName("DockWidgetRoom");
-        dock->setAllowedAreas(Qt::TopDockWidgetArea | Qt::BottomDockWidgetArea);
         dock->setFeatures(QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable
                           | QDockWidget::DockWidgetClosable);
         addDockWidget(Qt::BottomDockWidgetArea, dock);
@@ -252,7 +274,6 @@ MainWindow::MainWindow()
         auto *const w = new AdventureWidget(deref(adv), this);
         auto *const dock = new QDockWidget(tr("Adventure Panel"), this);
         dock->setObjectName("DockWidgetGameConsole");
-        dock->setAllowedAreas(Qt::BottomDockWidgetArea | Qt::TopDockWidgetArea);
         dock->setFeatures(QDockWidget::DockWidgetClosable | QDockWidget::DockWidgetFloatable
                           | QDockWidget::DockWidgetMovable);
         addDockWidget(Qt::BottomDockWidgetArea, dock);
@@ -265,12 +286,35 @@ MainWindow::MainWindow()
         m_dockDialogAdventure = dock;
     });
 
+    // Window -> Side Panels -> Communications Panel (MUME's channels, from GMCP Comm.Channel)
+    std::invoke([this] {
+        auto *const tracker = new CommTracker(deref(m_gameObserver), this);
+        auto *const tabs = new CommTabModel(deref(tracker), this);
+        auto *const w = new CommunicationsWidget(deref(tabs), this);
+        connect(w, &CommunicationsWidget::sig_showChannelSettings, this, [this]() {
+            slot_onPreferences();
+            deref(m_configDialog).showCommunicationsPanelPage();
+        });
+        // Channel tabs made later need the touch scrolling the other panels have.
+        connect(w, &CommunicationsWidget::sig_createdView, this, [this]() {
+            applyPanelScrollGesture(m_compact);
+        });
+        auto *const dock = new QDockWidget(tr("Communications Panel"), this);
+        dock->setObjectName("DockWidgetCommunications");
+        dock->setFeatures(QDockWidget::DockWidgetClosable | QDockWidget::DockWidgetFloatable
+                          | QDockWidget::DockWidgetMovable);
+        addDockWidget(Qt::BottomDockWidgetArea, dock);
+        dock->setWidget(w);
+        dock->hide();
+
+        m_dockDialogCommunications = dock;
+    });
+
     // Window -> Side Panels -> Description / Area Panel
     std::invoke([this] {
         auto *const w = new DescriptionWidget(deref(m_mediaLibrary), this);
         auto *const dock = new QDockWidget(tr("Description Panel"), this);
         dock->setObjectName("DockWidgetDescription");
-        dock->setAllowedAreas(Qt::AllDockWidgetAreas);
         dock->setFeatures(QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable
                           | QDockWidget::DockWidgetClosable);
         addDockWidget(Qt::RightDockWidgetArea, dock);
@@ -304,7 +348,6 @@ MainWindow::MainWindow()
         auto *const w = new TasksPanel{*this};
         auto *const dock = new QDockWidget(tr("Tasks Panel"), this);
         dock->setObjectName("DockWidgetTasks");
-        dock->setAllowedAreas(Qt::BottomDockWidgetArea | Qt::TopDockWidgetArea);
         dock->setFeatures(QDockWidget::DockWidgetClosable | QDockWidget::DockWidgetFloatable
                           | QDockWidget::DockWidgetMovable);
         addDockWidget(Qt::BottomDockWidgetArea, dock);
@@ -320,7 +363,6 @@ MainWindow::MainWindow()
         auto *const w = new RemoteEditPanel{deref(m_remoteEdit), this};
         auto *const dock = new QDockWidget(tr("Remote Edits Panel"), this);
         dock->setObjectName("DockWidgetRemoteEdits");
-        dock->setAllowedAreas(Qt::AllDockWidgetAreas);
         dock->setFeatures(QDockWidget::DockWidgetClosable | QDockWidget::DockWidgetFloatable
                           | QDockWidget::DockWidgetMovable);
         addDockWidget(Qt::RightDockWidgetArea, dock);
@@ -431,7 +473,6 @@ MainWindow::MainWindow()
 
         auto *const dock = new QDockWidget("Client Panel", this);
         dock->setObjectName("DockWidgetClient");
-        dock->setAllowedAreas(Qt::AllDockWidgetAreas);
         dock->setFeatures(QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable
                           | QDockWidget::DockWidgetClosable);
         addDockWidget(Qt::RightDockWidgetArea, timers); // caution: this is different
@@ -448,10 +489,12 @@ MainWindow::MainWindow()
     setupMenuBar();
     setupStatusBar();
 
-    setCorner(Qt::TopLeftCorner, Qt::TopDockWidgetArea);
-    setCorner(Qt::BottomLeftCorner, Qt::BottomDockWidgetArea);
-    setCorner(Qt::TopRightCorner, Qt::TopDockWidgetArea);
-    setCorner(Qt::BottomRightCorner, Qt::BottomDockWidgetArea);
+    setDockOptions(CompactLayout::dockOptions(false));
+
+    setCorner(Qt::TopLeftCorner, Qt::LeftDockWidgetArea);
+    setCorner(Qt::BottomLeftCorner, Qt::LeftDockWidgetArea);
+    setCorner(Qt::TopRightCorner, Qt::RightDockWidgetArea);
+    setCorner(Qt::BottomRightCorner, Qt::RightDockWidgetArea);
 
     // update connections
     wireConnections();
@@ -573,6 +616,11 @@ void MainWindow::readSettings()
     }
 
     m_compactState = settings.windowStateCompact;
+
+    // See applyPendingDockState().
+    if (!settings.firstRun && fillsScreen()) {
+        m_pendingDockState = settings.windowState;
+    }
 }
 
 void MainWindow::writeSettings()
@@ -631,6 +679,10 @@ void MainWindow::wireConnections()
 
     connect(m_mapData, &MapData::sig_log, this, &MainWindow::slot_log);
     connect(canvas, &MapCanvasWindow::sig_log, this, &MainWindow::slot_log);
+    connect(m_mediaLibrary,
+            &MediaLibrary::sig_mediaChanged,
+            canvas,
+            &MapCanvasWindow::slot_seasonalTilesChanged);
 
     connect(m_mapData, &MapData::sig_onDataChanged, this, [this]() { this->updateMapModified(); });
 
@@ -1483,6 +1535,7 @@ void MainWindow::setupMenuBar()
     sidepanels->addAction(m_dockDialogGroup->toggleViewAction());
     sidepanels->addAction(m_dockDialogRoom->toggleViewAction());
     sidepanels->addAction(m_dockDialogAdventure->toggleViewAction());
+    sidepanels->addAction(m_dockDialogCommunications->toggleViewAction());
     sidepanels->addAction(m_dockDialogDescription->toggleViewAction());
     sidepanels->addAction(m_dockDialogTimers->toggleViewAction());
     sidepanels->addAction(m_dockDialogAsync->toggleViewAction());
@@ -1657,6 +1710,7 @@ void MainWindow::slot_setShowMenuBar()
     show();
 
     m_dockDialogAdventure->setMouseTracking(!showMenuBar);
+    m_dockDialogCommunications->setMouseTracking(!showMenuBar);
     m_dockDialogClient->setMouseTracking(!showMenuBar);
     m_dockDialogGroup->setMouseTracking(!showMenuBar);
     m_dockDialogLog->setMouseTracking(!showMenuBar);
@@ -1669,6 +1723,7 @@ void MainWindow::slot_setShowMenuBar()
             menuBar()->show();
         }
         m_dockDialogAdventure->removeEventFilter(this);
+        m_dockDialogCommunications->removeEventFilter(this);
         m_dockDialogClient->removeEventFilter(this);
         m_dockDialogGroup->removeEventFilter(this);
         m_dockDialogLog->removeEventFilter(this);
@@ -1677,6 +1732,7 @@ void MainWindow::slot_setShowMenuBar()
         m_mapWindow->getCanvas()->removeEventFilter(this);
     } else {
         m_dockDialogAdventure->installEventFilter(this);
+        m_dockDialogCommunications->installEventFilter(this);
         m_dockDialogClient->installEventFilter(this);
         m_dockDialogGroup->installEventFilter(this);
         m_dockDialogLog->installEventFilter(this);
@@ -1815,6 +1871,11 @@ void MainWindow::slot_onPreferences()
                 &ConfigDialog::sig_groupSettingsChanged,
                 m_groupManager,
                 &Mmapper2Group::slot_groupSettingsChanged);
+        // The asset manifest (WASM) can arrive while Preferences is open.
+        connect(m_mediaLibrary,
+                &MediaLibrary::sig_mediaChanged,
+                configDialog,
+                &ConfigDialog::sig_seasonalTilesetsChanged);
         connect(configDialog, &QDialog::finished, this, [this](MAYBE_UNUSED int result) {
             m_configDialog.reset();
         });
@@ -1992,6 +2053,14 @@ void MainWindow::showEvent(QShowEvent *const event)
         });
     });
     event->accept();
+}
+
+void MainWindow::resizeEvent(QResizeEvent *const event)
+{
+    QMainWindow::resizeEvent(event);
+    if (event->size() != event->oldSize()) {
+        applyPendingDockState();
+    }
 }
 
 void MainWindow::slot_newFile()
