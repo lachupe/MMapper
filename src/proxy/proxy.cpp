@@ -313,6 +313,7 @@ void Proxy::allocMudSocket()
         void virt_onConnected() final
         {
             qDebug() << "mud socket connected";
+            getProxy().allocMudTelnetFilter();
             // It's a historical accident that GameObserver is first. It should probably be last.
             getGameObserver().observeConnected();
             getUserTelnet().onConnected();
@@ -326,6 +327,7 @@ void Proxy::allocMudSocket()
 
         void virt_onSocketError(const QString &msg) final
         {
+            getMudTelnet().onDisconnected();
             getMudParser().onReset();
             getGroupManager().onReset();
             getProxy().onMudError(msg);
@@ -539,12 +541,16 @@ void Proxy::allocMudTelnet()
     auto &pipe = getPipeline();
     auto &out = pipe.outputs.mud.mudTelnetOutputs = std::make_unique<LocalMudTelnetOutputs>(*this);
     pipe.mud.mudTelnet = std::make_unique<MudTelnet>(deref(out));
+    allocMudTelnetFilter();
+}
 
+void Proxy::allocMudTelnetFilter()
+{
     // Telnet -> LineFilter -> Parser
     //
     // note: backspaces are processed here for "twiddlers" displayed as 1-letter prompts
     // overwritten by backspace to simulate a rotating bar.
-    pipe.mud.mudTelnetFilter
+    getPipeline().mud.mudTelnetFilter
         = std::make_unique<TelnetLineFilter>(TelnetLineFilter::OptionBackspacesEnum::Yes,
                                              [this](const TelnetData &data) {
                                                  getMudParser().slot_parseNewMudInput(data);
@@ -799,6 +805,8 @@ void Proxy::onMudConnected()
 void Proxy::onMudError(const QString &errorStr)
 {
     m_serverState = ServerStateEnum::Error;
+
+    getUserTelnet().onRelayEchoMode(true);
 
     qWarning() << "Mud socket error" << errorStr;
     log(errorStr);

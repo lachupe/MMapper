@@ -47,6 +47,7 @@ bool FrontendSession::attach(ConnectionListener &listener)
 
     auto peerSocket = std::make_unique<VirtualSocket>();
     m_socket.connectToPeer(peerSocket.get());
+    m_peerSocket = peerSocket.get();
     listener.startClient(std::move(peerSocket));
     reset();
     return true;

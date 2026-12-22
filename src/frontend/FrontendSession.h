@@ -8,6 +8,7 @@
 #include "../proxy/VirtualSocket.h"
 
 #include <QObject>
+#include <QPointer>
 #include <QString>
 
 class ConnectionListener;
@@ -33,6 +34,7 @@ public:
 
 private:
     VirtualSocket m_socket;
+    QPointer<VirtualSocket> m_peerSocket;
     QObject m_dummy;
     io::buffer<(1 << 15)> m_buffer;
 
@@ -50,6 +52,10 @@ public:
 public:
     /// Sends one line of player input, exactly as the built-in client's input box does.
     void sendLine(const QString &line);
+    NODISCARD bool isSending() const
+    {
+        return isAttached() && m_peerSocket != nullptr && m_peerSocket->bytesAvailable() > 0;
+    }
 
 private:
     void virt_sendRawData(const TelnetIacBytes &data) final;

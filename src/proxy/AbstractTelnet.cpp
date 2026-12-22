@@ -315,6 +315,7 @@ void AbstractTelnet::reset()
     resetTelnetReader();
     m_sentBytes = 0;
     m_recvdGA = false;
+    m_echoMode = true;
 
     assert(m_options.hisOptionState[OPT_COMPRESS2] == false);
     resetCompress();

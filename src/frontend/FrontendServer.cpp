@@ -47,6 +47,27 @@ NODISCARD int64_t steadyNowMs()
     return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
 }
 
+NODISCARD CommandRequest playerRequest(const JsonObj &payload, const QString &text)
+{
+    static const QStringList senders{QStringLiteral("typed"),
+                                     QStringLiteral("button"),
+                                     QStringLiteral("alias"),
+                                     QStringLiteral("action"),
+                                     QStringLiteral("script"),
+                                     QStringLiteral("dialog"),
+                                     QStringLiteral("read")};
+    CommandRequest request;
+    request.text = text;
+    request.id = payload.getString("id").value_or(QString{});
+    if (request.id.size() > CommandList::MAX_ID_CHARS) {
+        request.id.clear();
+    }
+    const QString sender = payload.getString("sender").value_or(QString{});
+    request.sender = senders.contains(sender) ? sender : senders.front();
+    request.source = payload.getString("source").value_or(QString{}).left(CommandList::MAX_ID_CHARS);
+    return request;
+}
+
 } // namespace
 
 FrontendServer::FrontendServer(GameObserver &observer,
@@ -57,11 +78,13 @@ FrontendServer::FrontendServer(GameObserver &observer,
     , m_observer{observer}
     , m_mapData{mapData}
     , m_listener{listener}
-    , m_runner{observer,
-               [this](const QString &line) { m_session.sendLine(line); },
-               [this](const GmcpMessage &msg) { publish(msg); },
-               {},
-               mumeproto::hostTimerFactory<QTimer>()}
+    , m_commands{observer,
+                 [this](const QString &line) { m_session.sendLine(line); },
+                 [this](const GmcpMessage &msg) { publish(msg); },
+                 {},
+                 mumeproto::hostTimerFactory<QTimer>(),
+                 [this]() { return m_session.isSending(); }}
+    , m_runner{observer, m_commands, [this](const GmcpMessage &msg) { publish(msg); }}
     , m_importantLog{[this](const GmcpMessage &msg) { publish(msg); }, *this}
     , m_publishers{observer, *this, *this, m_replay}
     , m_loginMemory{*this}
@@ -288,6 +311,11 @@ void FrontendServer::onTextMessage(QWebSocket *const socket, const QString &fram
         return;
     }
 
+    if (msg.isMMapperCommandDrop()) {
+        handleCommandDrop(*client, msg);
+        return;
+    }
+
     if (msg.isMMapperInputQuiet()) {
         handleQuiet(*client, msg);
         return;
@@ -393,13 +421,41 @@ void FrontendServer::handleInput(Client &client, const GmcpMessage &msg)
     //
     // The player's line always goes at once; a trade operation holding MUME's pager answers it
     // with `q` first, and stops.
-    m_runner.beforePlayerLine(optText.value());
+    m_runner.beforePlayerLine();
     // At MUME's own login prompts, and only while the frontend asked for it, the answer is held
     // for remembering (LoginMemory); never logged, never published.
     m_loginMemory.noteSent(m_publishers.loginPrompt().kind,
                            optText.value(),
                            m_publishers.loginPrompt().text);
-    m_session.sendLine(optText.value());
+    m_commands.submit(playerRequest(*optObj, optText.value()));
+}
+
+void FrontendServer::handleCommandDrop(Client &client, const GmcpMessage &msg)
+{
+    if (m_driver != client.socket) {
+        sendTo(client,
+               frontend_messages::makeError("read-only",
+                                            "Another client owns the session; this "
+                                            "connection may only observe it"));
+        return;
+    }
+    const auto &optDoc = msg.getJsonDocument();
+    const auto optObj = optDoc.has_value() ? optDoc->getObject() : std::nullopt;
+    const QString id = optObj.has_value() ? optObj->getString("id").value_or(QString{}) : QString{};
+    switch (m_commands.drop(id)) {
+    case CommandList::DropEnum::TAKEN_BACK:
+        break;
+    case CommandList::DropEnum::STANDS:
+        if (const auto state = m_commands.stateOf(id)) {
+            sendTo(client, *state);
+        }
+        break;
+    case CommandList::DropEnum::UNKNOWN:
+        sendTo(client,
+               frontend_messages::makeError("unknown-command",
+                                            "No command with this 'id' is in the list"));
+        break;
+    }
 }
 
 void FrontendServer::handleRememberLogin(Client &client, const GmcpMessage &msg)
@@ -494,7 +550,7 @@ void FrontendServer::handleTrade(Client &client, const GmcpMessage &msg)
     const QJsonValue idValue = payload.value("id");
     const QString id = idValue.toString();
     if (!doc.isObject() || !idValue.isString() || id.isEmpty()
-        || id.size() > CommandRunner::MAX_ID_CHARS) {
+        || id.size() > CommandList::MAX_ID_CHARS) {
         sendTo(client,
                frontend_messages::makeError("invalid-trade",
                                             QString("'%1' needs an object payload with an 'id' "
@@ -549,7 +605,7 @@ void FrontendServer::handleQuiet(Client &client, const GmcpMessage &msg)
     const QJsonValue idValue = payload.value("id");
     const QString id = idValue.toString();
     if (!doc.isObject() || !idValue.isString() || id.isEmpty()
-        || id.size() > CommandRunner::MAX_ID_CHARS) {
+        || id.size() > CommandList::MAX_ID_CHARS) {
         sendTo(client,
                frontend_messages::makeError("invalid-quiet",
                                             "MMapper.Input.Quiet needs an object payload with "
@@ -665,6 +721,9 @@ void FrontendServer::replayTo(Client &client)
     m_replay.replay([&client](const GmcpMessage &msg) { sendTo(client, msg); },
                     m_publishers.currentPosition(),
                     m_publishers.upstreamConnected());
+    for (const GmcpMessage &msg : m_commands.states()) {
+        sendTo(client, msg);
+    }
 }
 
 void FrontendServer::publishSessionState()
@@ -714,12 +773,16 @@ void FrontendServer::onMapChanged()
 void FrontendServer::onPlayerMoved(const RoomId id)
 {
     if (const auto room = m_mapData.findRoomHandle(id)) {
+        m_positionKnown = true;
         m_publishers.publishPosition(frontend_host::hostRoom(room));
     }
 }
 
 std::optional<mumeproto::HostRoom> FrontendServer::currentRoom() const
 {
+    if (!m_positionKnown) {
+        return std::nullopt;
+    }
     if (const auto optId = m_mapData.getCurrentRoomId()) {
         if (const auto room = m_mapData.findRoomHandle(*optId)) {
             return frontend_host::hostRoom(room);
@@ -733,6 +796,12 @@ std::optional<mumeproto::MapIdentity> FrontendServer::mapIdentity() const
     return m_mapIdentity.get();
 }
 
+void FrontendServer::forgetCharacter()
+{
+    m_positionKnown = false;
+    m_importantLog.reset();
+}
+
 void FrontendServer::registerOwnHandlers()
 {
     GameObserver &o = m_observer;
@@ -740,12 +809,17 @@ void FrontendServer::registerOwnHandlers()
     o.sig2_sentToUserGmcp.connect(m_lifetime, [this](const GmcpMessage &msg) {
         m_importantLog.receiveGmcp(msg);
     });
-    o.sig2_connected.connect(m_lifetime, [this]() {
-        // A login held for remembering was the last connection's; so was the Log's state.
+    const auto startOver = [this]() {
         m_loginMemory.reset();
-        m_importantLog.reset();
+        forgetCharacter();
+    };
+    o.sig2_connected.connect(m_lifetime, startOver);
+    o.sig2_disconnected.connect(m_lifetime, startOver);
+    o.sig2_gameStateChanged.connect(m_lifetime, [this](const GameStateEnum state) {
+        if (!isInGame(state)) {
+            forgetCharacter();
+        }
     });
-    o.sig2_disconnected.connect(m_lifetime, [this]() { m_loginMemory.reset(); });
 }
 
 void FrontendServer::publishTerminalHidden(const TerminalHidden &hidden)

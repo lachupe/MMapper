@@ -125,6 +125,7 @@ private:
     /// The frontend holding m_session, or null when none is driving.
     QWebSocket *m_driver = nullptr;
 
+    CommandList m_commands;
     /// Runs MMapper.Trade.Request through m_session, and keeps MUME's viewer setting.
     CommandRunner m_runner;
     /// The prioritised Log (MMapper.Log): ranks MUME's lines and keeps the user's rules.
@@ -152,6 +153,7 @@ private:
     FrontendMapIdentity m_mapIdentity;
     /// Runs while an announcement of the map is held back (FrontendMapIdentity::announceDelayMs).
     QTimer m_sessionStateTimer;
+    bool m_positionKnown = true;
 
     Signal2Lifetime m_lifetime;
 
@@ -238,6 +240,7 @@ private:
     /// What this build does on the observer's signals besides mumeproto's packages: the Log and
     /// the login held for remembering. Connected before FrontendPublishers::start().
     void registerOwnHandlers();
+    void forgetCharacter();
     static void sendTo(Client &client, const GmcpMessage &msg);
     void replayTo(Client &client);
     /// Gives the session to `client` if nothing else owns it. Returns true if it now drives.
@@ -247,6 +250,7 @@ private:
     void releaseSession();
     NODISCARD GmcpMessage sessionStateFor(const Client &client) const;
     void handleInput(Client &client, const GmcpMessage &msg);
+    void handleCommandDrop(Client &client, const GmcpMessage &msg);
     /// MMapper.Trade.Request and .Cancel.
     void handleTrade(Client &client, const GmcpMessage &msg);
     /// MMapper.Input.Quiet.
