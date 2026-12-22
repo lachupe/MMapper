@@ -25,4 +25,5 @@ private Q_SLOTS:
     void colouredTellInQuietTest();
     void mapperCommandTest();
     void retireTest();
+    void unnamedActionTest();
 };

@@ -11,6 +11,7 @@
 #include "../src/map/RawRoom.h"
 #include "../src/mapdata/mapdata.h"
 #include "SessionCore.h"
+#include "mumetext/CombatLines.h"
 
 #include <string>
 #include <string_view>
@@ -37,6 +38,7 @@ const std::string ROOM
 const std::string OUTPUT = "MMapper.Terminal.Output";
 const std::string POSITION = "MMapper.Map.Position";
 const std::string LOG = "MMapper.Log.Line";
+const std::string COMBAT = "MMapper.Combat.Event";
 
 void loadMap()
 {
@@ -74,7 +76,7 @@ public:
             "Core.Supports.Set",
             R"(["MMapper.Session 1","MMapper.Terminal 1","MMapper.Map 1","MMapper.Log 1",)"
             R"("MMapper.Command 1","MMapper.Trade 1","MMapper.Inn 1","MMapper.Room 1",)"
-            R"("MMapper.Input 1","MMapper.Char 1"])");
+            R"("MMapper.Input 1","MMapper.Char 1","MMapper.Combat 1"])");
         take();
     }
     void connect()
@@ -362,6 +364,23 @@ void TestSession::retireTest()
 
     const std::string walked = secondAfter(walk, retired + MENU);
     QVERIFY2(says(walked, R"("state":"unclear")"), "after a step it is no repetition");
+}
+
+void TestSession::unnamedActionTest()
+{
+    Session game;
+    game.enter("Tester");
+    game.clear();
+    for (int i = 1; i < OwnCastTracker::UNKNOWN_ACTION_TURNS; ++i) {
+        game.feed("/\b");
+    }
+    QVERIFY2(!game.has(COMBAT), "a short wait is no action");
+    game.feed("/\b");
+    QVERIFY2(game.has(COMBAT, R"("detail":"busy")"),
+             "a long wait without a spell is told as an action nobody named");
+    game.clear();
+    game.feed(PROMPT);
+    QVERIFY2(game.has(COMBAT, R"("phase":"done")"), "and the prompt ends it");
 }
 
 int main(int argc, char **argv)
