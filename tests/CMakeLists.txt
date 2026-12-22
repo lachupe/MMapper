@@ -190,6 +190,30 @@ if(WITH_FRONTEND)
 
     # TestCommandRunner, TestTradeMessages, TestLogRules and TestLoginMemory are mumeproto's
     # (mumeproto/tests).
+
+    if(WITH_OPENSSL AND OPENSSL_FOUND AND NOT EMSCRIPTEN)
+        set(core_tests_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../external/indemma-libs/mumecore/tests)
+        function(add_session_test name)
+            add_executable(${name} ${ARGN} SessionCore.cpp SessionCore.h
+                "$<FILTER:$<TARGET_OBJECTS:mmapper>,EXCLUDE,mmapper[.]dir/([.]/)?main[.]cpp>")
+            target_link_libraries(${name}
+                    $<TARGET_PROPERTY:mmapper,LINK_LIBRARIES>
+                    Qt6::Test)
+            target_include_directories(${name} PRIVATE ${CMAKE_SOURCE_DIR}/src)
+            set_target_properties(
+              ${name} PROPERTIES
+              CXX_STANDARD 20
+              CXX_STANDARD_REQUIRED ON
+              CXX_EXTENSIONS OFF
+              COMPILE_FLAGS "${WARNING_FLAGS}"
+            )
+            add_test(NAME ${name} COMMAND ${name})
+        endfunction()
+        add_session_test(TestSession TestSession.cpp TestSession.h)
+        add_session_test(TestSessionSpeech ${core_tests_DIR}/TestSpeech.cpp)
+        add_session_test(TestSessionPager ${core_tests_DIR}/TestPager.cpp)
+        add_session_test(TestSessionCommandFlow ${core_tests_DIR}/TestCommandFlow.cpp)
+    endif()
 endif()
 
 # MainWindow
