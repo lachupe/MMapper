@@ -24,4 +24,5 @@ private Q_SLOTS:
     void roomExitsInHiddenReadTest();
     void colouredTellInQuietTest();
     void mapperCommandTest();
+    void retireTest();
 };

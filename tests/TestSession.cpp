@@ -125,6 +125,16 @@ public:
         return -1;
     }
 
+    NODISCARD std::string last(const std::string_view name, const std::string_view needle) const
+    {
+        for (auto it = m_seen.rbegin(); it != m_seen.rend(); ++it) {
+            if (it->name == name && it->json.find(needle) != std::string::npos) {
+                return it->json;
+            }
+        }
+        return {};
+    }
+
 private:
     void take()
     {
@@ -316,6 +326,42 @@ void TestSession::mapperCommandTest()
     const int dropped = game.find("MMapper.Command.State", R"("reason":"never left")");
     QVERIFY(dropped >= 0);
     QVERIFY(game.find("MMapper.Command.State", R"("state":"sent")") >= 0);
+}
+
+void TestSession::retireTest()
+{
+    const std::string asks = "If you retire now, you will not be able to unretire for 7 days. If "
+                             "you really want to retire, please repeat that request.\r\n";
+    const std::string retired
+        = "Erienal stores your stuff in the safe, and helps you to your retirement home.\r\n";
+    const std::string walk = gmcp(R"(Event.Moved {"dir":"north"})")
+                             + gmcp(R"(Room.Info {"id":21,"name":"A Gate","desc":"A gate.",)"
+                                    R"("environment":"building","exits":{"s":{"id":20}}})")
+                             + PROMPT;
+    const std::string look = gmcp("Room.Info " + ROOM) + PROMPT;
+    const auto secondAfter = [&](const std::string &between, const std::string &answer) {
+        Session game;
+        game.enter("Tester");
+        std::ignore = game.input("a", "rent retire");
+        game.feed(asks + PROMPT);
+        game.feed(between);
+        std::ignore = game.input("b", "rent retire");
+        game.clear();
+        game.feed(answer);
+        return game.last("MMapper.Command.State", R"("id":"b")");
+    };
+    const auto says = [](const std::string &json, const std::string_view words) {
+        return json.find(words) != std::string::npos;
+    };
+
+    const std::string stayed = secondAfter(look, retired + MENU);
+    QVERIFY2(says(stayed, R"("state":"done")"), "repeated in the same room it is the retirement");
+
+    const std::string again = secondAfter(walk, asks + PROMPT);
+    QVERIFY2(says(again, "asks to repeat"), "after a step MUME asks as for a first one");
+
+    const std::string walked = secondAfter(walk, retired + MENU);
+    QVERIFY2(says(walked, R"("state":"unclear")"), "after a step it is no repetition");
 }
 
 int main(int argc, char **argv)

@@ -22,6 +22,7 @@
 #include "../proxy/telnetfilter.h"
 #include "abstractparser.h"
 #include "mumeproto/GmcpMessage.h"
+#include "mumeproto/RoomPosition.h"
 #include "mumetext/CombatLines.h"
 #include "mumetext/GameStateLines.h"
 #include "mumetext/KeeperTell.h"
@@ -1303,6 +1304,11 @@ void MumeXmlParser::move()
 
         onHandleParseEvent(SigParseEvent{ev});
     };
+
+    RoomPosition position;
+    position.serverId = m_serverId;
+    position.moved = m_move;
+    m_observer.observeRoomPosition(position);
 
     emitEvent();
     auto &queue = getQueue();
