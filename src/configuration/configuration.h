@@ -113,6 +113,8 @@ public:
         /// Frontend protocol endpoint (loopback WebSocket, 127.0.0.1 only); on by default.
         bool frontendEnabled = true;
         uint16_t frontendPort = 0u;
+        /// Echo commands sent from a shared frontend to the classic telnet client (`> <cmd>\r\n`).
+        bool echoFrontendToClient = true;
 
     private:
         SUBGROUP();
