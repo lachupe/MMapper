@@ -7,10 +7,13 @@
 #include "../proxy/AbstractTelnet.h"
 #include "../proxy/VirtualSocket.h"
 
+#include <memory>
+
 #include <QObject>
 #include <QPointer>
 #include <QString>
 
+class AbstractSocket;
 class ConnectionListener;
 
 /// Attaches a frontend to MMapper's downstream session so that it can send player input.
@@ -44,8 +47,11 @@ public:
 
 public:
     /// Takes the session slot. Returns false if a client already owns it, in which case
-    /// nothing is attached and the frontend stays a read-only observer.
+    /// nothing is attached and the frontend stays a read-only observer (or joins as shared).
     NODISCARD bool attach(ConnectionListener &listener);
+    /// Prepares a fresh peer socket so Proxy can hand a running classic-client session
+    /// back to this frontend without dropping MUME.
+    NODISCARD std::unique_ptr<AbstractSocket> prepareHandover();
     void detach();
     NODISCARD bool isAttached() const { return m_socket.isConnected(); }
 

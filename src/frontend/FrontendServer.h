@@ -30,7 +30,9 @@
 #include <QString>
 #include <QTimer>
 
+class AbstractSocket;
 class ConnectionListener;
+enum class InputSourceEnum : uint8_t;
 class GameObserver;
 class MapData;
 struct GroundState;
@@ -104,6 +106,8 @@ class NODISCARD_QOBJECT FrontendServer final : public QObject,
     Q_OBJECT
 
 private:
+    enum class NODISCARD FrontendRoleEnum : uint8_t { OBSERVING, DRIVING, SHARED };
+
     struct NODISCARD Client final
     {
         QWebSocket *socket = nullptr;
@@ -172,6 +176,7 @@ public:
     NODISCARD bool listen(quint16 port);
 
     NODISCARD bool isListening() const;
+    NODISCARD quint16 serverPort() const;
     NODISCARD size_t clientCount() const { return m_clients.size(); }
 
 public:
@@ -243,11 +248,18 @@ private:
     void forgetCharacter();
     static void sendTo(Client &client, const GmcpMessage &msg);
     void replayTo(Client &client);
-    /// Gives the session to `client` if nothing else owns it. Returns true if it now drives.
+    /// Gives the session to `client` if nothing else owns it, or attaches it as shared if a
+    /// classic client owns the session. Returns true if it may now send input.
     NODISCARD bool tryTakeSession(const Client &client);
     /// Gives the session to the longest-waiting frontend if it is free and none holds it.
     void offerSession();
     void releaseSession();
+    NODISCARD FrontendRoleEnum roleFor(const Client &client) const;
+    void sendLineToSession(const QString &line);
+    NODISCARD std::unique_ptr<AbstractSocket> handleFrontendHandoverRequest();
+    void onHandedOverToClassic();
+    void onHandedOverToFrontend();
+    void onInputEcho(InputSourceEnum source, const QString &text, bool echoOn);
     NODISCARD GmcpMessage sessionStateFor(const Client &client) const;
     void handleInput(Client &client, const GmcpMessage &msg);
     void handleCommandDrop(Client &client, const GmcpMessage &msg);

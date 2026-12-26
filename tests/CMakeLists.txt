@@ -192,6 +192,21 @@ if(WITH_FRONTEND)
     # (mumeproto/tests).
 
     if(WITH_OPENSSL AND OPENSSL_FOUND AND NOT EMSCRIPTEN)
+        add_executable(TestSharedInput TestSharedInput.cpp TestSharedInput.h
+            "$<FILTER:$<TARGET_OBJECTS:mmapper>,EXCLUDE,mmapper[.]dir/([.]/)?main[.]cpp>")
+        target_link_libraries(TestSharedInput
+                $<TARGET_PROPERTY:mmapper,LINK_LIBRARIES>
+                Qt6::Test)
+        target_include_directories(TestSharedInput PRIVATE ${CMAKE_SOURCE_DIR}/src)
+        set_target_properties(
+          TestSharedInput PROPERTIES
+          CXX_STANDARD 20
+          CXX_STANDARD_REQUIRED ON
+          CXX_EXTENSIONS OFF
+          COMPILE_FLAGS "${WARNING_FLAGS}"
+        )
+        add_test(NAME TestSharedInput COMMAND TestSharedInput)
+
         set(core_tests_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../external/indemma-libs/mumecore/tests)
         function(add_session_test name)
             add_executable(${name} ${ARGN} SessionCore.cpp SessionCore.h

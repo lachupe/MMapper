@@ -17,6 +17,7 @@
 #include "mumeproto/SendToUserSourceEnum.h"
 #include "mumeproto/gameobserver.h"
 
+#include <cstdint>
 #include <memory>
 #include <sstream>
 
@@ -56,7 +57,9 @@ struct GameTime;
 struct MudTelnetOutputs;
 struct MumeSocketOutputs;
 struct ParserCommonData;
+struct TelnetData;
 struct UserTelnetOutputs;
+enum class InputSourceEnum : uint8_t;
 
 class NODISCARD_QOBJECT Proxy final : public QObject
 {
@@ -75,8 +78,12 @@ private:
     CTimers &m_timers;
     MapCanvas &m_mapCanvas;
     GameObserver &m_gameObserver;
+    ConnectionListener &m_listener;
     ProxyHost &m_host;
     std::unique_ptr<AbstractSocket> m_userSocket;
+    bool m_isFrontendSession = false;
+    bool m_destroying = false;
+    InputSourceEnum m_currentInputSource;
 
 private:
     class UserSocket;
@@ -168,7 +175,8 @@ public:
                                                MapCanvas &,
                                                GameObserver &,
                                                std::unique_ptr<AbstractSocket>,
-                                               ConnectionListener &);
+                                               ConnectionListener &,
+                                               bool isFrontendSession = false);
 
 public:
     explicit Proxy(Badge<Proxy>,
@@ -182,8 +190,14 @@ public:
                    MapCanvas &,
                    GameObserver &,
                    std::unique_ptr<AbstractSocket>,
-                   ConnectionListener &);
+                   ConnectionListener &,
+                   bool isFrontendSession = false);
     ~Proxy() final;
+
+public:
+    NODISCARD bool isFrontendSession() const { return m_isFrontendSession; }
+    void handoverToClassicClient(std::unique_ptr<AbstractSocket> socket);
+    void injectFrontendLine(const QString &line);
 
 private:
     void init();
@@ -202,6 +216,12 @@ private:
 private:
     void processUserStream();
     void userTerminatedConnection();
+    void replaceUserSocket(std::unique_ptr<AbstractSocket> newSocket);
+    void handoverToFrontend(std::unique_ptr<AbstractSocket> frontendSocket);
+    void onUserLine(const TelnetData &data);
+    NODISCARD bool isEchoOn() const;
+    NODISCARD InputSourceEnum currentInputSource() const { return m_currentInputSource; }
+    void notifyInputEcho(InputSourceEnum source, const QString &text, bool echoOn);
 
 private:
     void onMudConnected();

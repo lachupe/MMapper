@@ -7,6 +7,8 @@
 
 #include "mumeproto/gameobserver.h"
 
+#include <cstdint>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -47,15 +49,34 @@ signals:
 
 #include "AbstractSocket.h"
 
+enum class InputSourceEnum : uint8_t { MMapper, Telnet, Frontend };
+
 class NODISCARD_QOBJECT ConnectionListener final : public QObject
 {
     Q_OBJECT
 
 public:
+    using FrontendHandoverCallback = std::function<std::unique_ptr<AbstractSocket>()>;
+
     void startClient(std::unique_ptr<AbstractSocket> socket);
+    NODISCARD bool startFrontendClient(std::unique_ptr<AbstractSocket> socket);
     /// True while a downstream client owns the session. MMapper accepts only one, so this
-    /// says whether startClient() would be accepted or rejected.
+    /// says whether startFrontendClient() would be accepted or rejected.
     NODISCARD bool hasClient() const { return m_proxy != nullptr; }
+    /// True while a classic telnet or built-in client owns the downstream session.
+    NODISCARD bool hasClassicClient() const;
+    /// True while a frontend session owns the downstream socket directly.
+    NODISCARD bool isFrontendSession() const;
+    /// Injects one line of input from a shared frontend into the running classic-client session.
+    void injectFrontendLine(const QString &line);
+    /// Registered by FrontendServer so Proxy can hand the downstream socket back to a shared
+    /// frontend when the classic client disconnects.
+    void setFrontendHandoverCallback(FrontendHandoverCallback callback);
+
+    /// Used by Proxy when the classic client disconnects and a shared frontend may take over.
+    NODISCARD std::unique_ptr<AbstractSocket> requestFrontendHandover();
+    void notifyClassicHandedOverToFrontend();
+    void notifyInputEcho(InputSourceEnum source, const QString &text, bool echoOn);
 
 private:
     MapData &m_mapData;
@@ -70,6 +91,7 @@ private:
     using ServerList = std::vector<QPointer<ConnectionListenerTcpServer>>;
     ServerList m_servers;
     QPointer<Proxy> m_proxy;
+    FrontendHandoverCallback m_frontendHandoverCallback;
 
 public:
     explicit ConnectionListener(MapData &,
@@ -97,6 +119,12 @@ signals:
     /// Emitted while the old session is still being destroyed, so act on it through a
     /// queued connection rather than inspecting hasClient() straight away.
     void sig_clientDisconnected();
+    /// A classic client joined a running frontend-driven session and took the downstream socket.
+    void sig_frontendHandedOverToClassic();
+    /// The classic client closed while a shared frontend was attached; the frontend now drives.
+    void sig_classicHandedOverToFrontend();
+    /// A command was submitted from telnet, frontend, or MMapper itself.
+    void sig_inputEcho(InputSourceEnum source, const QString &text, bool echoOn);
 
 protected slots:
     void slot_onIncomingConnection(qintptr socketDescriptor);

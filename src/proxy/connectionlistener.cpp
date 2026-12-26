@@ -117,6 +117,70 @@ void ConnectionListener::slot_onIncomingConnection(qintptr socketDescriptor)
     startClient(std::move(socket));
 }
 
+bool ConnectionListener::hasClassicClient() const
+{
+    return m_proxy != nullptr && !m_proxy->isFrontendSession();
+}
+
+bool ConnectionListener::isFrontendSession() const
+{
+    return m_proxy != nullptr && m_proxy->isFrontendSession();
+}
+
+void ConnectionListener::injectFrontendLine(const QString &line)
+{
+    if (hasClassicClient()) {
+        m_proxy->injectFrontendLine(line);
+    }
+}
+
+void ConnectionListener::setFrontendHandoverCallback(FrontendHandoverCallback callback)
+{
+    m_frontendHandoverCallback = std::move(callback);
+}
+
+std::unique_ptr<AbstractSocket> ConnectionListener::requestFrontendHandover()
+{
+    if (m_frontendHandoverCallback != nullptr) {
+        return m_frontendHandoverCallback();
+    }
+    return nullptr;
+}
+
+void ConnectionListener::notifyClassicHandedOverToFrontend()
+{
+    emit sig_classicHandedOverToFrontend();
+}
+
+void ConnectionListener::notifyInputEcho(const InputSourceEnum source,
+                                         const QString &text,
+                                         const bool echoOn)
+{
+    emit sig_inputEcho(source, text, echoOn);
+}
+
+bool ConnectionListener::startFrontendClient(std::unique_ptr<AbstractSocket> socket)
+{
+    if (m_proxy != nullptr) {
+        return false;
+    }
+    log("New frontend connection: accepted.");
+    m_proxy = Proxy::allocInit(m_mapData,
+                               m_pathMachine,
+                               m_prespammedPath,
+                               m_groupManager,
+                               m_remoteEdit,
+                               m_mumeClock,
+                               m_timers,
+                               m_mapCanvas,
+                               m_gameOberver,
+                               std::move(socket),
+                               *this,
+                               /*isFrontendSession=*/true);
+    connect(m_proxy, &QObject::destroyed, this, &ConnectionListener::sig_clientDisconnected);
+    return true;
+}
+
 void ConnectionListener::startClient(std::unique_ptr<AbstractSocket> socket)
 {
     if (m_proxy == nullptr) {
@@ -131,8 +195,13 @@ void ConnectionListener::startClient(std::unique_ptr<AbstractSocket> socket)
                                    m_mapCanvas,
                                    m_gameOberver,
                                    std::move(socket),
-                                   *this);
+                                   *this,
+                                   /*isFrontendSession=*/false);
         connect(m_proxy, &QObject::destroyed, this, &ConnectionListener::sig_clientDisconnected);
+    } else if (m_proxy->isFrontendSession()) {
+        log("New connection: classic client joined running frontend session.");
+        m_proxy->handoverToClassicClient(std::move(socket));
+        emit sig_frontendHandedOverToClassic();
     } else {
         log("New connection: rejected.");
         const auto msg = std::invoke([]() -> QByteArray {
