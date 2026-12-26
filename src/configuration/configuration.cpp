@@ -310,6 +310,7 @@ ConstString KEY_PROXY_CONNECTION_STATUS = "Proxy connection status";
 ConstString KEY_PROXY_LISTENS_ON_ANY_INTERFACE = "Proxy listens on any interface";
 ConstString KEY_FRONTEND_ENABLED = "Frontend protocol enabled";
 ConstString KEY_FRONTEND_PORT = "Frontend protocol port";
+ConstString KEY_ECHO_FRONTEND_TO_CLIENT = "Echo frontend commands to client";
 ConstString KEY_RELATIVE_PATH_ACCEPTANCE = "relative path acceptance";
 ConstString KEY_RESOURCES_DIRECTORY = "canvas.resourcesDir";
 ConstString KEY_MUME_REMOTE_PORT = "Remote port number";
@@ -777,6 +778,7 @@ void Configuration::ConnectionSettings::read(const QSettings &conf)
     frontendEnabled = conf.value(KEY_FRONTEND_ENABLED, true).toBool();
     frontendPort = sanitizeUint16(conf.value(KEY_FRONTEND_PORT, DEFAULT_FRONTEND_PORT).toInt(),
                                   static_cast<uint16_t>(DEFAULT_FRONTEND_PORT));
+    echoFrontendToClient = conf.value(KEY_ECHO_FRONTEND_TO_CLIENT, true).toBool();
 }
 
 // closest well-known color is "Outer Space"
@@ -1098,6 +1100,7 @@ void Configuration::ConnectionSettings::write(QSettings &conf) const
     conf.setValue(KEY_PROXY_LISTENS_ON_ANY_INTERFACE, proxyListensOnAnyInterface);
     conf.setValue(KEY_FRONTEND_ENABLED, frontendEnabled);
     conf.setValue(KEY_FRONTEND_PORT, static_cast<int>(frontendPort));
+    conf.setValue(KEY_ECHO_FRONTEND_TO_CLIENT, echoFrontendToClient);
 }
 
 NODISCARD static auto getQColorName(const XNamedColor &color)

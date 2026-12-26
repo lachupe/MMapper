@@ -14,6 +14,7 @@
 #include "../global/LineUtils.h"
 #include "../global/MakeQPointer.h"
 #include "../global/SendToUser.h"
+#include "../global/TextUtils.h"
 #include "../global/Version.h"
 #include "../global/io.h"
 #include "../group/mmapper2group.h"
@@ -93,6 +94,7 @@ private:
     // disconnectFromHost/sendToSocket to handle a null socket gracefully after teardown.
     AbstractSocketGetter m_get_socket;
     Proxy::UserSocketOutputs &m_outputs;
+    bool m_detached = false;
 
 public:
     explicit UserSocket(AbstractSocketGetter get_socket, QObject *parent, UserSocketOutputs &outputs)
@@ -113,8 +115,12 @@ private:
     NODISCARD AbstractSocket *getSocket() { return m_get_socket(); }
 
 public:
+    void detach() { m_detached = true; }
     void disconnectFromHost()
     {
+        if (m_detached) {
+            return;
+        }
         auto *const pSocket = getSocket();
         if (pSocket == nullptr) {
             qWarning() << "tried to disconnect from a non-existent user socket";
@@ -155,10 +161,22 @@ QPointer<Proxy> Proxy::allocInit(MapData &md,
                                  MapCanvas &mca,
                                  GameObserver &go,
                                  std::unique_ptr<AbstractSocket> userSocket,
-                                 ConnectionListener &listener)
+                                 ConnectionListener &listener,
+                                 const bool isFrontendSession)
 {
-    auto proxy = makeQPointer<Proxy>(
-        Badge<Proxy>{}, md, pm, pp, gm, re, mc, ct, mca, go, std::move(userSocket), listener);
+    auto proxy = makeQPointer<Proxy>(Badge<Proxy>{},
+                                     md,
+                                     pm,
+                                     pp,
+                                     gm,
+                                     re,
+                                     mc,
+                                     ct,
+                                     mca,
+                                     go,
+                                     std::move(userSocket),
+                                     listener,
+                                     isFrontendSession);
     deref(proxy).init();
     return proxy;
 }
@@ -174,7 +192,8 @@ Proxy::Proxy(Badge<Proxy>,
              MapCanvas &mca,
              GameObserver &go,
              std::unique_ptr<AbstractSocket> userSocket,
-             ConnectionListener &listener)
+             ConnectionListener &listener,
+             const bool isFrontendSession)
     : QObject(&listener)
     , m_mapData(md)
     , m_pathMachine(pm)
@@ -185,14 +204,18 @@ Proxy::Proxy(Badge<Proxy>,
     , m_timers(ct)
     , m_mapCanvas(mca)
     , m_gameObserver(go)
+    , m_listener(listener)
     , m_host{::getProxyHost(listener)}
     , m_userSocket{std::move(userSocket)}
+    , m_isFrontendSession{isFrontendSession}
+    , m_currentInputSource{InputSourceEnum::MMapper}
 {
     //
 }
 
 Proxy::~Proxy()
 {
+    m_destroying = true;
     // This can happen as a result of the user hitting Alt-F4 to close the MMapper window.
     sendNewlineToUser();
     sendStatusToUser("MMapper proxy is shutting down.");
@@ -438,9 +461,7 @@ void Proxy::allocUserTelnet()
     // knowledge of the position within the line, so they're processed in the parser.
     pipe.user.userTelnetFilter
         = std::make_unique<TelnetLineFilter>(TelnetLineFilter::OptionBackspacesEnum::No,
-                                             [this](const TelnetData &data) {
-                                                 getUserParser().slot_parseNewUserInput(data);
-                                             });
+                                             [this](const TelnetData &data) { onUserLine(data); });
 }
 
 void Proxy::allocMudTelnet()
@@ -584,6 +605,11 @@ void Proxy::allocParser()
     private:
         void virt_onSendToMud(const QString &s) final
         {
+            if (getProxy().currentInputSource() == InputSourceEnum::MMapper) {
+                const bool echoOn = getProxy().isEchoOn();
+                const QString cmd = mmqt::getCommand(s.toUtf8());
+                getProxy().notifyInputEcho(InputSourceEnum::MMapper, cmd, echoOn);
+            }
             m_newlines.clearPrompt();
             getMudTelnet().onSendToMud(s);
 
@@ -833,9 +859,125 @@ void Proxy::onMudError(const QString &errorStr)
 
 void Proxy::userTerminatedConnection()
 {
+    if (m_destroying) {
+        return;
+    }
+    if (!m_isFrontendSession) {
+        if (auto frontendSocket = m_listener.requestFrontendHandover()) {
+            log("Classic client disconnected; handing session over to frontend ...");
+            handoverToFrontend(std::move(frontendSocket));
+            m_listener.notifyClassicHandedOverToFrontend();
+            return;
+        }
+    }
     log("User terminated connection ...");
     getMudParser().onReset();
     deleteLater();
+}
+
+void Proxy::replaceUserSocket(std::unique_ptr<AbstractSocket> newSocket)
+{
+    if (m_pipeline == nullptr) {
+        return;
+    }
+    auto &pipe = getPipeline();
+    if (m_userSocket != nullptr && pipe.user.userSocket != nullptr) {
+        m_userSocket->disconnect(pipe.user.userSocket.get());
+        pipe.user.userSocket->detach();
+    }
+    std::unique_ptr<AbstractSocket> oldSocket = std::move(m_userSocket);
+    pipe.user.userSocket.reset();
+    if (oldSocket != nullptr) {
+        oldSocket->disconnectFromHost();
+        oldSocket.release()->deleteLater();
+    }
+
+    m_userSocket = std::move(newSocket);
+    allocUserSocket();
+
+    pipe.user.userTelnetFilter
+        = std::make_unique<TelnetLineFilter>(TelnetLineFilter::OptionBackspacesEnum::No,
+                                             [this](const TelnetData &data) { onUserLine(data); });
+
+    if (isConnected()) {
+        getUserTelnet().onConnected();
+        if (!getMudTelnet().getEchoMode()) {
+            getUserTelnet().onRelayEchoMode(false);
+        }
+    }
+}
+
+void Proxy::handoverToClassicClient(std::unique_ptr<AbstractSocket> socket)
+{
+    m_isFrontendSession = false;
+    replaceUserSocket(std::move(socket));
+    log("Handed session over to classic client ...");
+}
+
+void Proxy::handoverToFrontend(std::unique_ptr<AbstractSocket> frontendSocket)
+{
+    m_isFrontendSession = true;
+    replaceUserSocket(std::move(frontendSocket));
+}
+
+bool Proxy::isEchoOn() const
+{
+    return m_pipeline != nullptr && getMudTelnet().getEchoMode() && m_gameObserver.isEchoOn();
+}
+
+void Proxy::notifyInputEcho(const InputSourceEnum source, const QString &text, const bool echoOn)
+{
+    m_listener.notifyInputEcho(source, text, echoOn);
+}
+
+void Proxy::onUserLine(const TelnetData &data)
+{
+    const InputSourceEnum source = m_isFrontendSession ? InputSourceEnum::Frontend
+                                                       : InputSourceEnum::Telnet;
+    const InputSourceEnum prev = m_currentInputSource;
+    m_currentInputSource = source;
+    struct NODISCARD ResetGuard final
+    {
+        InputSourceEnum &target;
+        InputSourceEnum prevValue;
+        ~ResetGuard() { target = prevValue; }
+    } guard{m_currentInputSource, prev};
+
+    if (data.type == TelnetDataEnum::CRLF || data.type == TelnetDataEnum::LF) {
+        const bool echoOn = isEchoOn();
+        const QString cmd = mmqt::getCommand(data.line.getQByteArray());
+        notifyInputEcho(source, cmd, echoOn);
+    }
+    getUserParser().slot_parseNewUserInput(data);
+}
+
+void Proxy::injectFrontendLine(const QString &line)
+{
+    if (m_pipeline == nullptr) {
+        return;
+    }
+    TelnetLineFilter filter{TelnetLineFilter::OptionBackspacesEnum::No,
+                            [this](const TelnetData &data) {
+                                const InputSourceEnum prev = m_currentInputSource;
+                                m_currentInputSource = InputSourceEnum::Frontend;
+                                struct NODISCARD ResetGuard final
+                                {
+                                    InputSourceEnum &target;
+                                    InputSourceEnum prevValue;
+                                    ~ResetGuard() { target = prevValue; }
+                                } guard{m_currentInputSource, prev};
+
+                                const bool echoOn = isEchoOn();
+                                const QString cmd = mmqt::getCommand(data.line.getQByteArray());
+                                if (!m_isFrontendSession && echoOn
+                                    && getConfig().connection.echoFrontendToClient) {
+                                    getUserTelnet().onSendToUser(QStringLiteral("> %1\n").arg(cmd),
+                                                                 false);
+                                }
+                                notifyInputEcho(InputSourceEnum::Frontend, cmd, echoOn);
+                                getUserParser().slot_parseNewUserInput(data);
+                            }};
+    filter.receive(RawBytes{(line + QString(char_consts::C_NEWLINE)).toUtf8()}, false);
 }
 
 void Proxy::mudTerminatedConnection()

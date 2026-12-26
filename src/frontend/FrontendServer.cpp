@@ -79,7 +79,7 @@ FrontendServer::FrontendServer(GameObserver &observer,
     , m_mapData{mapData}
     , m_listener{listener}
     , m_commands{observer,
-                 [this](const QString &line) { m_session.sendLine(line); },
+                 [this](const QString &line) { sendLineToSession(line); },
                  [this](const GmcpMessage &msg) { publish(msg); },
                  {},
                  mumeproto::hostTimerFactory<QTimer>(),
@@ -151,13 +151,27 @@ FrontendServer::FrontendServer(GameObserver &observer,
             this,
             &FrontendServer::offerSession,
             Qt::QueuedConnection);
+
+    m_listener.setFrontendHandoverCallback([this]() { return handleFrontendHandoverRequest(); });
+    connect(&m_listener,
+            &ConnectionListener::sig_frontendHandedOverToClassic,
+            this,
+            &FrontendServer::onHandedOverToClassic);
+    connect(&m_listener,
+            &ConnectionListener::sig_classicHandedOverToFrontend,
+            this,
+            &FrontendServer::onHandedOverToFrontend);
+    connect(&m_listener, &ConnectionListener::sig_inputEcho, this, &FrontendServer::onInputEcho);
 }
 
 FrontendServer::~FrontendServer()
 {
+    m_listener.setFrontendHandoverCallback({});
     for (Client &client : m_clients) {
         if (client.socket != nullptr) {
+            client.socket->disconnect(this);
             client.socket->close();
+            client.socket->deleteLater();
         }
     }
     m_clients.clear();
@@ -198,6 +212,11 @@ bool FrontendServer::isListening() const
     return m_server != nullptr && m_server->isListening();
 }
 
+quint16 FrontendServer::serverPort() const
+{
+    return (m_server != nullptr) ? m_server->serverPort() : 0u;
+}
+
 void FrontendServer::onNewConnection()
 {
     while (m_server != nullptr && m_server->hasPendingConnections()) {
@@ -216,18 +235,29 @@ void FrontendServer::onNewConnection()
         m_clients.push_back(Client{socket, FrontendSubscriptions{}, QStringLiteral("unnamed")});
         // Offered the session straight away, so that a frontend used on its own is a
         // complete client rather than a viewer waiting for someone else to log in.
-        const bool driving = tryTakeSession(m_clients.back());
-        log(QString("Frontend connected, %1 (%2 total)")
-                .arg(driving ? "driving" : "observing")
-                .arg(m_clients.size()));
+        std::ignore = tryTakeSession(m_clients.back());
+        const char *roleName = "observing";
+        switch (roleFor(m_clients.back())) {
+        case FrontendRoleEnum::DRIVING:
+            roleName = "driving";
+            break;
+        case FrontendRoleEnum::SHARED:
+            roleName = "shared";
+            break;
+        case FrontendRoleEnum::OBSERVING:
+            roleName = "observing";
+            break;
+        }
+        log(QString("Frontend connected, %1 (%2 total)").arg(roleName).arg(m_clients.size()));
         emit sig_clientCountChanged(static_cast<int>(m_clients.size()));
     }
 }
 
 void FrontendServer::onDisconnected(QWebSocket *const socket)
 {
-    const bool wasDriving = m_driver == socket;
-    if (wasDriving) {
+    const bool wasDriver = m_driver == socket;
+    const bool hadClassic = m_listener.hasClassicClient();
+    if (wasDriver) {
         releaseSession();
     }
     utils::erase_if(m_clients, [socket](const Client &c) { return c.socket == socket; });
@@ -236,12 +266,22 @@ void FrontendServer::onDisconnected(QWebSocket *const socket)
     emit sig_clientCountChanged(static_cast<int>(m_clients.size()));
     socket->deleteLater();
 
-    // The freed session is picked up by offerSession(), once the proxy teardown started by
-    // releaseSession() has finished and ConnectionListener reports the slot free again.
+    if (wasDriver && hadClassic && !m_clients.empty()) {
+        offerSession();
+    }
+    // Otherwise, the freed session is picked up by offerSession(), once the proxy teardown
+    // started by releaseSession() has finished and ConnectionListener reports the slot free again.
 }
 
 void FrontendServer::offerSession()
 {
+    if (m_driver != nullptr && !m_session.isAttached() && !m_listener.hasClient()) {
+        // The classic session that the shared frontend was attached to has ended.
+        m_driver = nullptr;
+        m_loginMemory.reset();
+        m_runner.setDriving(false);
+        updateViewerClaim();
+    }
     if (m_driver != nullptr || m_clients.empty()) {
         return;
     }
@@ -352,14 +392,21 @@ bool FrontendServer::tryTakeSession(const Client &client)
     if (m_driver != nullptr) {
         return m_driver == client.socket;
     }
-    if (!m_session.attach(m_listener)) {
-        return false; // A telnet or built-in client owns the session.
+    if (m_session.attach(m_listener)) {
+        m_driver = client.socket;
+        m_runner.setDriving(true);
+        updateViewerClaim();
+        log(QString("Frontend '%1' is driving the session").arg(client.name));
+        return true;
     }
-    m_driver = client.socket;
-    m_runner.setDriving(true);
-    updateViewerClaim();
-    log(QString("Frontend '%1' is driving the session").arg(client.name));
-    return true;
+    if (m_listener.hasClassicClient()) {
+        m_driver = client.socket;
+        m_runner.setDriving(true);
+        updateViewerClaim();
+        log(QString("Frontend '%1' joined the classic session in shared mode").arg(client.name));
+        return true;
+    }
+    return false;
 }
 
 void FrontendServer::releaseSession()
@@ -367,28 +414,105 @@ void FrontendServer::releaseSession()
     if (m_driver == nullptr) {
         return;
     }
+    const bool wasAttached = m_session.isAttached();
     m_driver = nullptr;
     // Whatever login was held for remembering was this frontend's.
     m_loginMemory.reset();
     // Nothing more can be sent for an operation; it stops where it is.
     m_runner.setDriving(false);
     updateViewerClaim();
-    // Closing the session ends the MUME connection, exactly as closing a telnet client does.
+    if (wasAttached) {
+        // Closing the session ends the MUME connection, exactly as closing a telnet client does.
+        m_session.detach();
+        log("Frontend released the session");
+    } else {
+        log("Shared frontend left the classic session");
+    }
+}
+
+FrontendServer::FrontendRoleEnum FrontendServer::roleFor(const Client &client) const
+{
+    if (m_driver == nullptr || m_driver != client.socket) {
+        return FrontendRoleEnum::OBSERVING;
+    }
+    return m_session.isAttached() ? FrontendRoleEnum::DRIVING : FrontendRoleEnum::SHARED;
+}
+
+void FrontendServer::sendLineToSession(const QString &line)
+{
+    if (m_session.isAttached()) {
+        m_session.sendLine(line);
+    } else if (m_listener.hasClassicClient()) {
+        m_listener.injectFrontendLine(line);
+    }
+}
+
+std::unique_ptr<AbstractSocket> FrontendServer::handleFrontendHandoverRequest()
+{
+    if (m_driver == nullptr || m_session.isAttached()) {
+        return nullptr;
+    }
+    return m_session.prepareHandover();
+}
+
+void FrontendServer::onHandedOverToClassic()
+{
     m_session.detach();
-    log("Frontend released the session");
+    updateViewerClaim();
+    log("Classic client joined; active frontend transitioned to shared mode");
+    publishSessionState();
+}
+
+void FrontendServer::onHandedOverToFrontend()
+{
+    updateViewerClaim();
+    log("Classic client closed; active frontend transitioned to driving mode");
+    publishSessionState();
+}
+
+void FrontendServer::onInputEcho(const InputSourceEnum source,
+                                 const QString &text,
+                                 const bool echoOn)
+{
+    QJsonObject obj;
+    switch (source) {
+    case InputSourceEnum::Telnet:
+        obj["source"] = QStringLiteral("telnet");
+        break;
+    case InputSourceEnum::Frontend:
+        obj["source"] = QStringLiteral("frontend");
+        break;
+    case InputSourceEnum::MMapper:
+        obj["source"] = QStringLiteral("mmapper");
+        break;
+    }
+    if (echoOn) {
+        obj["text"] = text;
+    }
+    const QByteArray json = QJsonDocument{obj}.toJson(QJsonDocument::Compact);
+    broadcast(GmcpMessage{GmcpMessageName{"MMapper.Input.Echo"}, GmcpJson{QString::fromUtf8(json)}});
 }
 
 GmcpMessage FrontendServer::sessionStateFor(const Client &client) const
 {
-    return frontend_messages::makeSessionState(m_publishers.upstreamConnected(),
-                                               mapIdentity(),
-                                               m_publishers.echo(),
-                                               m_driver != nullptr && m_driver == client.socket,
-                                               m_observer.getGameState(),
-                                               m_runner.viewerState(),
-                                               m_publishers.loginPrompt(),
-                                               m_loginMemory.rememberedAccount(),
-                                               m_loginMemory.unavailableReason());
+    const FrontendRoleEnum role = roleFor(client);
+    GmcpMessage msg = frontend_messages::makeSessionState(m_publishers.upstreamConnected(),
+                                                          mapIdentity(),
+                                                          m_publishers.echo(),
+                                                          role != FrontendRoleEnum::OBSERVING,
+                                                          m_observer.getGameState(),
+                                                          m_runner.viewerState(),
+                                                          m_publishers.loginPrompt(),
+                                                          m_loginMemory.rememberedAccount(),
+                                                          m_loginMemory.unavailableReason());
+    if (role == FrontendRoleEnum::SHARED && msg.getJson().has_value()) {
+        QJsonObject obj = QJsonDocument::fromJson(msg.getJson()->toQByteArray()).object();
+        obj["role"] = QStringLiteral("shared");
+        const QByteArray json = QJsonDocument{obj}.toJson(QJsonDocument::Compact);
+        return GmcpMessage{GmcpMessageTypeEnum::MMAPPER_SESSION_STATE,
+                           GmcpJson{QString::fromUtf8(json)}};
+    }
+    return msg;
 }
 
 void FrontendServer::handleInput(Client &client, const GmcpMessage &msg)

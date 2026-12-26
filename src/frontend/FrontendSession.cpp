@@ -39,8 +39,6 @@ bool FrontendSession::attach(ConnectionListener &listener)
     if (isAttached()) {
         return true;
     }
-    // Checked rather than attempted: startClient() answers a second client by writing a
-    // refusal into its socket, which would leave this session half-open.
     if (listener.hasClient()) {
         return false;
     }
@@ -48,9 +46,26 @@ bool FrontendSession::attach(ConnectionListener &listener)
     auto peerSocket = std::make_unique<VirtualSocket>();
     m_socket.connectToPeer(peerSocket.get());
     m_peerSocket = peerSocket.get();
-    listener.startClient(std::move(peerSocket));
+    if (!listener.startFrontendClient(std::move(peerSocket))) {
+        m_socket.disconnectFromHost();
+        m_peerSocket = nullptr;
+        return false;
+    }
     reset();
     return true;
+}
+
+std::unique_ptr<AbstractSocket> FrontendSession::prepareHandover()
+{
+    if (isAttached()) {
+        m_socket.disconnectFromHost();
+        m_peerSocket = nullptr;
+    }
+    auto peerSocket = std::make_unique<VirtualSocket>();
+    m_socket.connectToPeer(peerSocket.get());
+    m_peerSocket = peerSocket.get();
+    reset();
+    return peerSocket;
 }
 
 void FrontendSession::detach()
